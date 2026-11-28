@@ -81,6 +81,7 @@ service cloud.firestore {
              data.cedula is string && data.cedula.size() >= 5 && data.cedula.size() <= 24 &&
              data.email is string && data.email.size() >= 5 && data.email.size() <= 120 &&
              data.phone is string && data.phone.size() >= 7 && data.phone.size() <= 24 &&
+             (!('bankName' in data) || (data.bankName is string && data.bankName.size() <= 80)) &&
              data.address is string && data.address.size() <= 180 &&
              data.pinHash is string && data.pinHash.size() == 64 &&
              data.pinSalt is string && data.pinSalt.size() >= 16 && data.pinSalt.size() <= 64 &&
@@ -96,6 +97,7 @@ service cloud.firestore {
              data.borrowerCedula is string && data.borrowerCedula.size() >= 5 && data.borrowerCedula.size() <= 24 &&
              data.borrowerEmail is string && data.borrowerEmail.size() >= 5 && data.borrowerEmail.size() <= 120 &&
              data.borrowerPhone is string && data.borrowerPhone.size() >= 7 && data.borrowerPhone.size() <= 24 &&
+             (!('borrowerBank' in data) || (data.borrowerBank is string && data.borrowerBank.size() <= 80)) &&
              data.principalBs is number && data.principalBs > 0 && data.principalBs <= 10000000 &&
              data.installmentCount is int && data.installmentCount >= 1 && data.installmentCount <= 52 &&
              data.frequency in ['BIWEEKLY', 'MONTHLY', 'WEEKLY'] &&
@@ -147,9 +149,9 @@ service cloud.firestore {
              data.borrowerCedula is string && data.borrowerCedula.size() >= 5 && data.borrowerCedula.size() <= 24 &&
              data.expectedAmountBs is number && data.expectedAmountBs > 0 &&
              data.reportedAmountBs is number && data.reportedAmountBs >= 0 &&
-             data.referenceNumber is string && data.referenceNumber.size() <= 60 &&
+             data.referenceNumber is string && data.referenceNumber.size() >= 4 && data.referenceNumber.size() <= 60 &&
              data.bankName is string && data.bankName.size() <= 60 &&
-             data.receiptImageBase64 is string && data.receiptImageBase64.size() >= 10 && data.receiptImageBase64.size() <= 400000 &&
+             data.receiptImageBase64 is string && data.receiptImageBase64.size() <= 400000 &&
              data.aiValidationStatus in ['AUTO_APPROVED', 'NEEDS_REVIEW', 'FAILED'] &&
              data.aiSummary is string && data.aiSummary.size() <= 500 &&
              data.aiConfidence is number && data.aiConfidence >= 0 && data.aiConfidence <= 1 &&
@@ -221,14 +223,15 @@ service cloud.firestore {
         request.auth.uid == userId &&
         incoming().userId == request.auth.uid &&
         incoming().status == 'ACTIVE' &&
+        incoming().bankName is string && incoming().bankName.size() >= 4 && incoming().bankName.size() <= 80 &&
         incoming().keys().hasAll([
           'userId', 'fullName', 'username', 'cedula', 'email', 'phone',
-          'address', 'pinHash', 'pinSalt', 'biometricEnabled', 'status',
+          'bankName', 'address', 'pinHash', 'pinSalt', 'biometricEnabled', 'status',
           'createdAt', 'updatedAt'
         ]) &&
         incoming().keys().hasOnly([
           'userId', 'fullName', 'username', 'cedula', 'email', 'phone',
-          'address', 'pinHash', 'pinSalt', 'biometricEnabled', 'status',
+          'bankName', 'address', 'pinHash', 'pinSalt', 'biometricEnabled', 'status',
           'createdAt', 'updatedAt'
         ]) &&
         isValidBorrowerProfile(incoming());
@@ -241,7 +244,7 @@ service cloud.firestore {
           (
             request.auth.uid == userId &&
             incoming().diff(existing()).affectedKeys().hasOnly([
-              'phone', 'address', 'pinHash', 'pinSalt', 'biometricEnabled', 'updatedAt'
+              'phone', 'bankName', 'address', 'pinHash', 'pinSalt', 'biometricEnabled', 'updatedAt'
             ])
           )
         );
@@ -259,8 +262,10 @@ service cloud.firestore {
         incoming().paidInstallments == 0 &&
         incoming().disbursedAtEpochMs == 0 &&
         incoming().disbursementNotified == false &&
+        incoming().borrowerBank is string && incoming().borrowerBank.size() <= 80 &&
         incoming().keys().hasAll([
           'userId', 'borrowerName', 'borrowerCedula', 'borrowerEmail', 'borrowerPhone',
+          'borrowerBank',
           'principalBs', 'installmentCount', 'frequency', 'weeklyCommissionPercent',
           'chargePercent', 'profitBs', 'totalPayableBs', 'installmentAmountBs',
           'paidAmountBs', 'remainingBalanceBs', 'paidInstallments',
@@ -272,6 +277,7 @@ service cloud.firestore {
         ]) &&
         incoming().keys().hasOnly([
           'userId', 'borrowerName', 'borrowerCedula', 'borrowerEmail', 'borrowerPhone',
+          'borrowerBank',
           'principalBs', 'installmentCount', 'frequency', 'weeklyCommissionPercent',
           'chargePercent', 'profitBs', 'totalPayableBs', 'installmentAmountBs',
           'paidAmountBs', 'remainingBalanceBs', 'paidInstallments',

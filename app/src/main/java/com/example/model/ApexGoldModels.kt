@@ -63,7 +63,7 @@ enum class AiValidationStatus(val labelEs: String) {
 
 enum class AdminPaymentStatus(val labelEs: String) {
     APPROVED("Aprobado"),
-    PENDING("Pendiente"),
+    PENDING("En revisión"),
     REJECTED("Rechazado");
 
     companion object {
@@ -117,6 +117,38 @@ data class LendingConfig(
     }
 }
 
+object VenezuelanBanks {
+    val activeBanks: List<String> = listOf(
+        "0102 - Banco de Venezuela",
+        "0104 - Banco Venezolano de Crédito",
+        "0105 - Banco Mercantil",
+        "0108 - BBVA Provincial",
+        "0114 - Bancaribe",
+        "0115 - Banco Exterior",
+        "0128 - Banco Caroní",
+        "0134 - Banesco",
+        "0137 - Banco Sofitasa",
+        "0138 - Banco Plaza",
+        "0146 - Bangente",
+        "0151 - BFC Banco Fondo Común",
+        "0156 - 100% Banco",
+        "0157 - Delsur Banco Universal",
+        "0163 - Banco del Tesoro",
+        "0166 - Banco Agrícola de Venezuela",
+        "0168 - Bancrecer",
+        "0169 - R4 Banco Microfinanciero",
+        "0171 - Banco Activo",
+        "0172 - Bancamiga",
+        "0173 - Banco Internacional de Desarrollo",
+        "0174 - Banplus",
+        "0175 - Banco Digital de los Trabajadores (BDT)",
+        "0177 - BANFANB",
+        "0178 - N58 Banco Digital",
+        "0191 - Banco Nacional de Crédito (BNC)",
+        "0601 - Instituto Municipal de Crédito Popular (IMCP)"
+    )
+}
+
 @Keep
 @IgnoreExtraProperties
 data class BorrowerProfile(
@@ -127,6 +159,7 @@ data class BorrowerProfile(
     val cedula: String = "",
     val email: String = "",
     val phone: String = "",
+    val bankName: String = "",
     val address: String = "",
     val pinHash: String = "",
     val pinSalt: String = "",
@@ -145,6 +178,7 @@ data class Loan(
     val borrowerCedula: String = "",
     val borrowerEmail: String = "",
     val borrowerPhone: String = "",
+    val borrowerBank: String = "",
     val principalBs: Double = 0.0,
     val installmentCount: Long = 2L,
     val frequency: String = LoanFrequency.BIWEEKLY.name,
@@ -325,7 +359,8 @@ object LoanCalculator {
         borrowerAddress: String,
         quote: LoanQuote,
         config: LendingConfig,
-        startEpochMs: Long = System.currentTimeMillis()
+        startEpochMs: Long = System.currentTimeMillis(),
+        borrowerBank: String = ""
     ): String {
         val dateFmt = SimpleDateFormat("dd/MM/yyyy", Locale("es", "VE"))
         val sb = StringBuilder()
@@ -340,6 +375,9 @@ object LoanCalculator {
         sb.appendLine("Cédula de Identidad: $borrowerCedula")
         sb.appendLine("Correo electrónico: $borrowerEmail")
         sb.appendLine("Teléfono: $borrowerPhone")
+        if (borrowerBank.isNotBlank()) {
+            sb.appendLine("Banco receptor: $borrowerBank")
+        }
         if (borrowerAddress.isNotBlank()) {
             sb.appendLine("Dirección: $borrowerAddress")
         }
@@ -364,7 +402,7 @@ object LoanCalculator {
         sb.appendLine()
         sb.appendLine("5. MÉTODO DE PAGO AUTORIZADO")
         sb.appendLine("Pago Móvil ${config.pagoMovilBank} | Tel: ${config.pagoMovilPhone} | ID: ${config.pagoMovilId}")
-        sb.appendLine("El deudor se compromete a cargar el capture de comprobante en la aplicación tras cada pago.")
+        sb.appendLine("El deudor se compromete a reportar los últimos 4 dígitos de la referencia de pago en la aplicación tras cada pago.")
         sb.appendLine()
         sb.appendLine("6. ACEPTACIÓN DIGITAL")
         sb.appendLine(config.contractFooterNote)

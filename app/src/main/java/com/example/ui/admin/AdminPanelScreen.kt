@@ -258,7 +258,7 @@ fun AdminPanelScreen(
                         Tab(
                             selected = selectedTab == 2,
                             onClick = { selectedTab = 2 },
-                            text = { Text("Captures") },
+                            text = { Text("Pagos") },
                             icon = { Icon(Icons.Rounded.ReceiptLong, contentDescription = null, modifier = Modifier.size(18.dp)) }
                         )
                         Tab(
@@ -325,6 +325,9 @@ fun AdminPanelScreen(
 
     disbursementTarget?.let { loanToDisburse ->
         var refInput by remember(loanToDisburse.id) { mutableStateOf("") }
+        val targetBank = loanToDisburse.borrowerBank.ifBlank {
+            borrowers.firstOrNull { it.userId == loanToDisburse.userId }?.bankName.orEmpty()
+        }
         AlertDialog(
             onDismissRequest = { disbursementTarget = null },
             icon = {
@@ -344,6 +347,9 @@ fun AdminPanelScreen(
                     )
                     Text("Solicitante: ${loanToDisburse.borrowerName}", fontWeight = FontWeight.Bold)
                     Text("Cédula: ${loanToDisburse.borrowerCedula} • Tel: ${loanToDisburse.borrowerPhone}")
+                    if (targetBank.isNotBlank()) {
+                        Text("Banco: $targetBank", fontWeight = FontWeight.SemiBold)
+                    }
                     Text(
                         text = "Monto a transferir: ${FormatUtils.formatBs(loanToDisburse.principalBs)}",
                         style = MaterialTheme.typography.titleMedium,
@@ -521,6 +527,9 @@ private fun AdminSummaryTab(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
+                                val resolvedBank = loan.borrowerBank.ifBlank {
+                                    borrowers.firstOrNull { it.userId == loan.userId }?.bankName.orEmpty()
+                                }
                                 Text(
                                     text = loan.borrowerName,
                                     style = MaterialTheme.typography.titleMedium,
@@ -532,6 +541,14 @@ private fun AdminSummaryTab(
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = Color.Black
                                 )
+                                if (resolvedBank.isNotBlank()) {
+                                    Text(
+                                        text = "Banco: $resolvedBank",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = Color.Black
+                                    )
+                                }
                             }
                             Text(
                                 text = FormatUtils.formatBs(loan.principalBs),
@@ -590,14 +607,14 @@ private fun AdminSummaryTab(
 
         item {
             Text(
-                text = "Comprobantes por validar (${pendingPayments.size})",
+                text = "Pagos en revisión (${pendingPayments.size})",
                 style = MaterialTheme.typography.titleLarge
             )
         }
         if (pendingPayments.isEmpty()) {
             item {
                 Text(
-                    text = "No hay comprobantes pendientes por validar en este momento.",
+                    text = "No hay pagos en revisión por validar en este momento.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -656,6 +673,7 @@ private fun AdminBorrowersAndLoansTab(
             it.borrowerName.lowercase().contains(q) ||
                 it.borrowerCedula.lowercase().contains(q) ||
                 it.borrowerEmail.lowercase().contains(q) ||
+                it.borrowerBank.lowercase().contains(q) ||
                 it.contractNumber.lowercase().contains(q)
         }
     }
@@ -724,7 +742,7 @@ private fun LoanAdminCard(loan: Loan, onClick: () -> Unit) {
                 }
             }
             Text(
-                text = "${loan.borrowerCedula} • ${loan.borrowerEmail}",
+                text = "${loan.borrowerCedula} • ${loan.borrowerPhone}${if (loan.borrowerBank.isNotBlank()) " • ${loan.borrowerBank}" else ""}",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -764,7 +782,7 @@ private fun AdminPaymentsTab(
         if (payments.isEmpty()) {
             item {
                 Text(
-                    text = "Aún no se han subido comprobantes de pago.",
+                    text = "Aún no se han reportado pagos.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -803,7 +821,7 @@ private fun PaymentAdminCard(pay: PaymentProof, onClick: () -> Unit) {
             Column(modifier = Modifier.weight(1f)) {
                 Text("${pay.borrowerName} (${pay.borrowerCedula})", style = MaterialTheme.typography.titleMedium)
                 Text(
-                    text = "Cuota #${pay.installmentNumber} • Reportado: ${FormatUtils.formatBs(pay.reportedAmountBs)} • Ref: ${pay.referenceNumber.ifBlank { "N/A" }}",
+                    text = "Cuota #${pay.installmentNumber} • Monto: ${FormatUtils.formatBs(pay.reportedAmountBs)} • Ref (4 dígitos): ${pay.referenceNumber.ifBlank { "N/A" }}",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -942,10 +960,14 @@ private fun AdminLoanDetailView(
                             )
                         }
                     }
+                    val resolvedBank = loan.borrowerBank.ifBlank { borrower?.bankName.orEmpty() }
                     Text("Nombre: ${loan.borrowerName}")
                     Text("Cédula: ${loan.borrowerCedula}")
-                    Text("Correo: ${loan.borrowerEmail}")
                     Text("Teléfono: ${loan.borrowerPhone}")
+                    if (resolvedBank.isNotBlank()) {
+                        Text("Banco receptor: $resolvedBank", fontWeight = FontWeight.SemiBold)
+                    }
+                    Text("Correo: ${loan.borrowerEmail}")
                     if (borrower != null) {
                         Text("Usuario: @${borrower.username}")
                         if (borrower.address.isNotBlank()) Text("Dirección: ${borrower.address}")
@@ -1048,7 +1070,7 @@ private fun AdminLoanDetailView(
         }
 
         item {
-            Text("Captures y comprobantes (${loanPayments.size})", style = MaterialTheme.typography.titleLarge)
+            Text("Pagos reportados (${loanPayments.size})", style = MaterialTheme.typography.titleLarge)
         }
         items(loanPayments, key = { "adm_pay_${it.id}" }) { pay ->
             PaymentAdminCard(pay = pay, onClick = { onInspectPayment(pay) })
@@ -1240,14 +1262,14 @@ private fun AdminPaymentInspectDialog(
     onDismiss: () -> Unit
 ) {
     val bitmap = remember(payment.id, payment.receiptImageBase64) {
-        MediaUtils.decodeBase64Bitmap(payment.receiptImageBase64)
+        if (payment.receiptImageBase64.isNotBlank()) MediaUtils.decodeBase64Bitmap(payment.receiptImageBase64) else null
     }
     var notes by remember(payment.id) { mutableStateOf(payment.adminNotes) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
-            Text("Comprobante • Cuota #${payment.installmentNumber}")
+            Text("Pago reportado • Cuota #${payment.installmentNumber}")
         },
         text = {
             Column(
@@ -1255,14 +1277,16 @@ private fun AdminPaymentInspectDialog(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text("${payment.borrowerName} (${payment.borrowerCedula})", fontWeight = FontWeight.Bold)
-                Text("Esperado: ${FormatUtils.formatBs(payment.expectedAmountBs)} | Detectado: ${FormatUtils.formatBs(payment.reportedAmountBs)}")
-                Text("Ref: ${payment.referenceNumber.ifBlank { "N/A" }} | Banco: ${payment.bankName.ifBlank { "N/A" }}")
-                Text("Análisis automático: ${payment.aiSummary}", style = MaterialTheme.typography.bodyMedium)
+                Text("Monto de la cuota: ${FormatUtils.formatBs(payment.expectedAmountBs)}")
+                Text("Últimos 4 dígitos ref.: ${payment.referenceNumber.ifBlank { "N/A" }}", fontWeight = FontWeight.Bold)
+                if (payment.aiSummary.isNotBlank()) {
+                    Text(payment.aiSummary, style = MaterialTheme.typography.bodyMedium)
+                }
 
                 if (bitmap != null) {
                     Image(
                         bitmap = bitmap.asImageBitmap(),
-                        contentDescription = "Capture de pago",
+                        contentDescription = "Imagen de comprobante",
                         contentScale = ContentScale.Fit,
                         modifier = Modifier
                             .fillMaxWidth()

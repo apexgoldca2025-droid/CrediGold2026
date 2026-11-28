@@ -54,6 +54,7 @@ function validBorrowerPayload(uid) {
     cedula: "V-24567890",
     email: "maria@example.com",
     phone: "04145556677",
+    bankName: "0134 - Banesco",
     address: "Av. Libertador, Caracas",
     pinHash: "a".repeat(64),
     pinSalt: "0123456789abcdef0123456789abcdef",
@@ -71,6 +72,7 @@ function validLoanPayload(uid) {
     borrowerCedula: "V-24567890",
     borrowerEmail: "maria@example.com",
     borrowerPhone: "04145556677",
+    borrowerBank: "0134 - Banesco",
     principalBs: 4000,
     installmentCount: 3,
     frequency: "MONTHLY",
@@ -209,6 +211,14 @@ test("Borrower profiles enforce PII isolation, field immutability, and admin spo
     email_verified: true,
   }).firestore();
 
+  // Registration without a bankName must fail
+  await assertFails(
+    bobDb.collection("users").doc(BOB_UID).set({
+      ...validBorrowerPayload(BOB_UID),
+      bankName: "",
+    })
+  );
+
   await assertSucceeds(
     aliceDb.collection("users").doc(ALICE_UID).set(validBorrowerPayload(ALICE_UID))
   );
@@ -220,10 +230,11 @@ test("Borrower profiles enforce PII isolation, field immutability, and admin spo
   // Spoofed admin with unverified email cannot list users
   await assertFails(spoofAdminDb.collection("users").get());
 
-  // Alice can update phone and biometricEnabled, but NOT cedula or status
+  // Alice can update phone, bankName and biometricEnabled, but NOT cedula or status
   await assertSucceeds(
     aliceDb.collection("users").doc(ALICE_UID).update({
       phone: "04129998877",
+      bankName: "0105 - Banco Mercantil",
       biometricEnabled: false,
       updatedAt: pastDate(500),
     })
@@ -329,6 +340,27 @@ test("Loans & installments enforce query alignment, borrower payment updates, an
   await assertSucceeds(
     aliceDb.collection("payments").doc("pay_1")
       .set(validPaymentPayload(loanId, instId, ALICE_UID))
+  );
+  // Borrower can submit 4-digit reference-only payment without receipt image (in review)
+  await assertSucceeds(
+    aliceDb.collection("payments").doc("pay_ref_only").set({
+      ...validPaymentPayload(loanId, instId, ALICE_UID),
+      referenceNumber: "4821",
+      receiptImageBase64: "",
+      aiValidationStatus: "NEEDS_REVIEW",
+      aiSummary: "Referencia terminada en 4821 enviada para revisión.",
+      aiConfidence: 0.0,
+      adminStatus: "PENDING",
+    })
+  );
+  // Reference shorter than 4 digits must fail
+  await assertFails(
+    aliceDb.collection("payments").doc("pay_bad_ref").set({
+      ...validPaymentPayload(loanId, instId, ALICE_UID),
+      referenceNumber: "123",
+      receiptImageBase64: "",
+      adminStatus: "PENDING",
+    })
   );
   await assertSucceeds(
     aliceDb.collection("loans").doc(loanId).collection("installments").doc(instId).update({

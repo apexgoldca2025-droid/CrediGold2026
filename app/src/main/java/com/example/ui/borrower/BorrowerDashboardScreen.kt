@@ -3,11 +3,9 @@ package com.example.ui.borrower
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
-import android.graphics.Bitmap
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
@@ -35,6 +33,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Logout
@@ -54,7 +53,6 @@ import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Person
-import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material.icons.rounded.ReceiptLong
 import androidx.compose.material.icons.rounded.UploadFile
 import androidx.compose.material.icons.rounded.VerifiedUser
@@ -99,13 +97,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
@@ -136,7 +134,6 @@ import com.example.ui.theme.ApexGoldDark
 import com.example.ui.theme.ApexObsidian
 import com.example.util.ContractPdfHelper
 import com.example.util.FormatUtils
-import com.example.util.MediaUtils
 import com.example.viewmodel.PaymentFeedback
 import kotlinx.coroutines.delay
 
@@ -155,7 +152,7 @@ fun BorrowerDashboardScreen(
     pendingAdminCount: Int = 0,
     onSelectLoan: (String) -> Unit,
     onRequestNewLoan: (LoanQuote, () -> Unit) -> Unit,
-    onSubmitPaymentCapture: (Loan, Installment, Bitmap, String, String, () -> Unit) -> Unit,
+    onSubmitPaymentReference: (Loan, Installment, String, () -> Unit) -> Unit,
     onToggleBiometric: (Boolean) -> Unit,
     onAcknowledgeDisbursement: (Loan) -> Unit,
     onOpenAdminLock: () -> Unit,
@@ -425,16 +422,15 @@ fun BorrowerDashboardScreen(
         )
     }
 
-    // Payment capture modal sheet
+    // Payment 4-digit reference modal sheet
     paymentTarget?.let { (loan, inst) ->
-        PaymentCaptureBottomSheet(
-            loan = loan,
+        PaymentReferenceBottomSheet(
             installment = inst,
             config = config,
             isSubmitting = isSubmitting,
             onDismiss = { if (!isSubmitting) paymentTarget = null },
-            onSubmit = { bitmap, base64, ref ->
-                onSubmitPaymentCapture(loan, inst, bitmap, base64, ref) {
+            onSubmit = { ref ->
+                onSubmitPaymentReference(loan, inst, ref) {
                     paymentTarget = null
                 }
             }
@@ -1298,7 +1294,7 @@ private fun InstallmentTimelineCard(
                                 .height(36.dp)
                                 .testTag("pay_installment_${installment.installmentNumber}")
                         ) {
-                            Text("Subir capture", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                            Text("Pagar cuota", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
                         }
                     }
 
@@ -1320,36 +1316,15 @@ private fun InstallmentTimelineCard(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun PaymentCaptureBottomSheet(
-    loan: Loan,
+private fun PaymentReferenceBottomSheet(
     installment: Installment,
     config: LendingConfig,
     isSubmitting: Boolean,
     onDismiss: () -> Unit,
-    onSubmit: (Bitmap, String, String) -> Unit
+    onSubmit: (String) -> Unit
 ) {
     val context = LocalContext.current
-    var selectedBitmap by remember { mutableStateOf<Bitmap?>(null) }
-    var selectedBase64 by remember { mutableStateOf<String?>(null) }
-    var referenceInput by remember { mutableStateOf("") }
-    var pickError by remember { mutableStateOf<String?>(null) }
-
-    val photoPickerLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.PickVisualMedia(),
-        onResult = { uri ->
-            if (uri != null) {
-                val decoded = MediaUtils.decodeAndCompressReceipt(context, uri)
-                if (decoded != null) {
-                    selectedBitmap = decoded.first
-                    selectedBase64 = decoded.second
-                    pickError = null
-                } else {
-                    pickError = "No se pudo leer la imagen seleccionada."
-                }
-            }
-        }
-    )
-
+    var referenceInput by remember(installment.id) { mutableStateOf("") }
     val expectedAmount = installment.amountBs + installment.lateFeeBs
 
     ModalBottomSheet(onDismissRequest = onDismiss) {
@@ -1452,61 +1427,32 @@ private fun PaymentCaptureBottomSheet(
 
             OutlinedTextField(
                 value = referenceInput,
-                onValueChange = { if (it.length <= 30) referenceInput = it },
-                label = { Text("N° de referencia (opcional)") },
-                placeholder = { Text("Últimos dígitos o referencia completa") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth().testTag("payment_reference_input")
-            )
-
-            OutlinedButton(
-                onClick = {
-                    photoPickerLauncher.launch(
-                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-                    )
+                onValueChange = { raw ->
+                    referenceInput = raw.filter { it.isDigit() }.take(4)
                 },
-                enabled = !isSubmitting,
-                shape = RoundedCornerShape(14.dp),
+                label = { Text("Últimos 4 dígitos de la referencia") },
+                placeholder = { Text("Ej: 1234") },
+                supportingText = {
+                    Text("Ingresa únicamente los últimos 4 dígitos numéricos (${referenceInput.length}/4)")
+                },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                singleLine = true,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(52.dp)
-                    .testTag("pick_receipt_gallery_button")
-            ) {
-                Icon(Icons.Rounded.PhotoLibrary, contentDescription = null)
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(if (selectedBitmap == null) "Cargar capture desde galería" else "Cambiar imagen de comprobante")
-            }
-
-            if (pickError != null) {
-                Text(
-                    text = pickError.orEmpty(),
-                    color = MaterialTheme.colorScheme.error,
-                    style = MaterialTheme.typography.bodyMedium
-                )
-            }
-
-            selectedBitmap?.let { bmp ->
-                Image(
-                    bitmap = bmp.asImageBitmap(),
-                    contentDescription = "Vista previa del comprobante",
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(220.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(MaterialTheme.colorScheme.surfaceVariant)
-                )
-            }
+                    .testTag("payment_reference_input")
+            )
 
             Button(
                 onClick = {
-                    val bmp = selectedBitmap
-                    val b64 = selectedBase64
-                    if (bmp != null && b64 != null) {
-                        onSubmit(bmp, b64, referenceInput)
+                    if (referenceInput.length == 4) {
+                        onSubmit(referenceInput)
                     }
                 },
-                enabled = selectedBitmap != null && selectedBase64 != null && !isSubmitting,
+                enabled = referenceInput.length == 4 && !isSubmitting,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = ApexEmerald,
+                    contentColor = Color.White
+                ),
                 shape = RoundedCornerShape(16.dp),
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1516,13 +1462,13 @@ private fun PaymentCaptureBottomSheet(
                 if (isSubmitting) {
                     CircularProgressIndicator(
                         modifier = Modifier.size(22.dp),
-                        color = MaterialTheme.colorScheme.onPrimary,
+                        color = Color.White,
                         strokeWidth = 2.5.dp
                     )
                     Spacer(modifier = Modifier.width(10.dp))
-                    Text("Validando comprobante automáticamente...")
+                    Text("Enviando a revisión...", color = Color.White, fontWeight = FontWeight.Bold)
                 } else {
-                    Text("Enviar y validar pago")
+                    Text("Enviar pago", color = Color.White, fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -1704,8 +1650,11 @@ private fun ProfileTab(
                     ProfileInfoRow("Nombre", profile.fullName)
                     ProfileInfoRow("Usuario", "@${profile.username}")
                     ProfileInfoRow("Cédula", profile.cedula)
-                    ProfileInfoRow("Correo", profile.email)
                     ProfileInfoRow("Teléfono", profile.phone)
+                    if (profile.bankName.isNotBlank()) {
+                        ProfileInfoRow("Banco", profile.bankName)
+                    }
+                    ProfileInfoRow("Correo", profile.email)
                     if (profile.address.isNotBlank()) {
                         ProfileInfoRow("Dirección", profile.address)
                     }
@@ -1791,7 +1740,7 @@ private fun ProfileTab(
 
         if (payments.isNotEmpty()) {
             item {
-                Text("Comprobantes enviados", style = MaterialTheme.typography.titleLarge)
+                Text("Pagos reportados", style = MaterialTheme.typography.titleLarge)
             }
             items(payments, key = { "pay_${it.id}" }) { pay ->
                 val adminStatus = AdminPaymentStatus.fromRaw(pay.adminStatus)

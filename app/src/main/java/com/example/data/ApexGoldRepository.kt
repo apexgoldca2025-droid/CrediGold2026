@@ -278,6 +278,7 @@ class ApexGoldRepository(
         cedula: String,
         email: String,
         phone: String,
+        bankName: String,
         address: String,
         pin: String,
         biometricEnabled: Boolean,
@@ -358,6 +359,7 @@ class ApexGoldRepository(
                     "cedula" to cedula.trim().uppercase().take(24),
                     "email" to email.trim().lowercase().take(120),
                     "phone" to phone.trim().take(24),
+                    "bankName" to bankName.trim().take(80),
                     "address" to address.trim().take(180),
                     "pinHash" to pinHash,
                     "pinSalt" to salt,
@@ -377,6 +379,7 @@ class ApexGoldRepository(
                     "borrowerCedula" to cedula.trim().uppercase().take(24),
                     "borrowerEmail" to email.trim().lowercase().take(120),
                     "borrowerPhone" to phone.trim().take(24),
+                    "borrowerBank" to bankName.trim().take(80),
                     "principalBs" to quote.principalBs,
                     "installmentCount" to quote.installmentCount.toLong(),
                     "frequency" to quote.frequency.name,
@@ -436,6 +439,7 @@ class ApexGoldRepository(
                     borrowerCedula = cedula.trim().uppercase(),
                     borrowerEmail = email.trim().lowercase(),
                     borrowerPhone = phone.trim(),
+                    borrowerBank = bankName.trim(),
                     principalBs = quote.principalBs,
                     installmentCount = quote.installmentCount.toLong(),
                     frequency = quote.frequency.name,
@@ -515,6 +519,7 @@ class ApexGoldRepository(
                     "borrowerCedula" to profile.cedula,
                     "borrowerEmail" to profile.email,
                     "borrowerPhone" to profile.phone,
+                    "borrowerBank" to profile.bankName.trim().take(80),
                     "principalBs" to quote.principalBs,
                     "installmentCount" to quote.installmentCount.toLong(),
                     "frequency" to quote.frequency.name,
@@ -573,6 +578,7 @@ class ApexGoldRepository(
                     borrowerCedula = profile.cedula,
                     borrowerEmail = profile.email,
                     borrowerPhone = profile.phone,
+                    borrowerBank = profile.bankName.trim(),
                     principalBs = quote.principalBs,
                     installmentCount = quote.installmentCount.toLong(),
                     frequency = quote.frequency.name,
@@ -800,12 +806,13 @@ class ApexGoldRepository(
                 )
             }
 
-            val borrowerAddress = try {
+            val userSnap = try {
                 db.collection("users").document(loan.userId).get().await()
-                    .getString("address").orEmpty()
             } catch (_: Exception) {
-                ""
+                null
             }
+            val borrowerAddress = userSnap?.getString("address").orEmpty()
+            val borrowerBank = loan.borrowerBank.ifBlank { userSnap?.getString("bankName").orEmpty() }
 
             val approvedQuote = LoanQuote(
                 principalBs = loan.principalBs,
@@ -830,7 +837,8 @@ class ApexGoldRepository(
                 borrowerAddress = borrowerAddress,
                 quote = approvedQuote,
                 config = config,
-                startEpochMs = nowMs
+                startEpochMs = nowMs,
+                borrowerBank = borrowerBank
             )
 
             batch.update(

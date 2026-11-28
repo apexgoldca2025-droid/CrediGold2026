@@ -39,7 +39,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import com.example.ai.ReceiptValidationService
 import com.example.data.ApexGoldRepository
 import com.example.firebase.configureAppCheck
 import com.example.model.LoanStatus
@@ -150,7 +149,6 @@ private fun AuthenticatedSessionHost(
                 val db = FirebaseFirestore.getInstance(databaseId)
                 ApexGoldViewModel(
                     repository = ApexGoldRepository(db),
-                    receiptValidator = ReceiptValidationService(),
                     currentUserId = user.uid,
                     currentUserEmail = user.email.orEmpty(),
                     isEmailVerified = user.isEmailVerified
@@ -331,13 +329,14 @@ private fun AuthenticatedSessionHost(
                     pendingAdminCount = adminBadgeCount,
                     onOpenAdminLock = viewModel::openAdminPanel,
                     onSignOut = handleSignOut,
-                    onSubmitRegistration = { fullName, username, cedula, email, phone, address, pin, biometric, quote ->
+                    onSubmitRegistration = { fullName, username, cedula, email, phone, bankName, address, pin, biometric, quote ->
                         viewModel.registerAndCreateInitialLoan(
                             fullName = fullName,
                             username = username,
                             cedula = cedula,
                             email = email,
                             phone = phone,
+                            bankName = bankName,
                             address = address,
                             pin = pin,
                             biometricEnabled = biometric,
@@ -381,15 +380,12 @@ private fun AuthenticatedSessionHost(
                     onRequestNewLoan = { quote, onDone ->
                         viewModel.requestNewLoan(profile, quote, config, onDone)
                     },
-                    onSubmitPaymentCapture = { loan, inst, bitmap, base64, ref, onDone ->
-                        viewModel.submitPaymentCapture(
+                    onSubmitPaymentReference = { loan, inst, ref, onDone ->
+                        viewModel.submitPaymentReference(
                             loan = loan,
                             installment = inst,
                             allInstallments = installments,
-                            receiptBitmap = bitmap,
-                            receiptBase64 = base64,
-                            manualReference = ref,
-                            config = config,
+                            referenceLast4 = ref,
                             onComplete = onDone
                         )
                     },

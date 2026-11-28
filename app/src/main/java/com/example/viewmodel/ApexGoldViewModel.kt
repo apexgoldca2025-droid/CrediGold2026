@@ -1,10 +1,8 @@
 package com.example.viewmodel
 
-import android.graphics.Bitmap
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.ai.ReceiptValidationService
 import com.example.data.ApexGoldRepository
 import com.example.model.AiValidationStatus
 import com.example.model.BorrowerProfile
@@ -48,7 +46,6 @@ data class PaymentFeedback(
 @OptIn(ExperimentalCoroutinesApi::class)
 class ApexGoldViewModel(
     private val repository: ApexGoldRepository,
-    private val receiptValidator: ReceiptValidationService,
     val currentUserId: String,
     val currentUserEmail: String,
     val isEmailVerified: Boolean
@@ -282,6 +279,7 @@ class ApexGoldViewModel(
         cedula: String,
         email: String,
         phone: String,
+        bankName: String,
         address: String,
         pin: String,
         biometricEnabled: Boolean,
@@ -297,6 +295,7 @@ class ApexGoldViewModel(
                 cedula = cedula,
                 email = email,
                 phone = phone,
+                bankName = bankName,
                 address = address,
                 pin = pin,
                 biometricEnabled = biometricEnabled,
@@ -356,97 +355,47 @@ class ApexGoldViewModel(
         }
     }
 
-    fun submitPaymentCapture(
+    fun submitPaymentReference(
         loan: Loan,
         installment: Installment,
         allInstallments: List<Installment>,
-        receiptBitmap: Bitmap,
-        receiptBase64: String,
-        manualReference: String,
-        config: LendingConfig,
+        referenceLast4: String,
         onComplete: () -> Unit
     ) {
+        val cleanRef = referenceLast4.filter { it.isDigit() }.take(4)
+        if (cleanRef.length != 4) {
+            _actionMessage.value = "Ingresa únicamente los últimos 4 dígitos numéricos de la referencia."
+            return
+        }
         viewModelScope.launch {
             _isSubmitting.value = true
             val expectedTotal = installment.amountBs + installment.lateFeeBs
-            val aiResult = receiptValidator.validateReceipt(
-                bitmap = receiptBitmap,
-                expectedAmountBs = expectedTotal,
-                expectedBank = config.pagoMovilBank,
-                expectedPhone = config.pagoMovilPhone
-            )
-
-            val (aiStatus, detectedAmount, refNum, bankName, summary, confidence) =
-                aiResult.fold(
-                    onSuccess = { res ->
-                        val approved = res.isPaymentReceipt &&
-                            res.matchesExpectedAmount &&
-                            res.confidence >= 0.65
-                        val status = if (approved) {
-                            AiValidationStatus.AUTO_APPROVED
-                        } else if (res.isPaymentReceipt) {
-                            AiValidationStatus.NEEDS_REVIEW
-                        } else {
-                            AiValidationStatus.FAILED
-                        }
-                        Tuple6(
-                            status,
-                            if (res.detectedAmountBs > 0.0) res.detectedAmountBs else expectedTotal,
-                            res.referenceNumber.ifBlank { manualReference },
-                            res.bankName.ifBlank { "Pago Móvil" },
-                            res.summarySpanish,
-                            res.confidence
-                        )
-                    },
-                    onFailure = { err ->
-                        Tuple6(
-                            AiValidationStatus.NEEDS_REVIEW,
-                            expectedTotal,
-                            manualReference,
-                            "Pago Móvil",
-                            "Comprobante enviado para verificación rápida (${err.localizedMessage ?: "sin respuesta automática"}).",
-                            0.0
-                        )
-                    }
-                )
+            val summary = "Referencia #$cleanRef enviada para revisión."
 
             val saveResult = repository.submitValidatedPayment(
                 loan = loan,
                 installment = installment,
                 allInstallments = allInstallments,
-                receiptImageBase64 = receiptBase64,
-                reportedAmountBs = detectedAmount,
-                referenceNumber = refNum,
-                bankName = bankName,
-                aiValidationStatus = aiStatus,
+                receiptImageBase64 = "",
+                reportedAmountBs = expectedTotal,
+                referenceNumber = cleanRef,
+                bankName = "Pago Móvil",
+                aiValidationStatus = AiValidationStatus.NEEDS_REVIEW,
                 aiSummary = summary,
-                aiConfidence = confidence
+                aiConfidence = 0.0
             )
             _isSubmitting.value = false
 
-            saveResult.onSuccess { autoApproved ->
-                val updatedBalance = if (autoApproved) {
-                    (loan.remainingBalanceBs - expectedTotal).coerceAtLeast(0.0)
-                } else {
-                    loan.remainingBalanceBs
-                }
+            saveResult.onSuccess {
                 _paymentFeedback.value = PaymentFeedback(
-                    autoApproved = autoApproved,
-                    title = if (autoApproved) {
-                        "¡Pago validado automáticamente!"
-                    } else {
-                        "Comprobante recibido en revisión"
-                    },
-                    message = if (autoApproved) {
-                        "Hemos verificado tu comprobante ($summary). Tu cuota #${installment.installmentNumber} fue acreditada y tu saldo ha sido actualizado con éxito."
-                    } else {
-                        "Tu capture fue guardado en la nube ($summary). El administrador lo validará a la brevedad."
-                    },
-                    updatedBalanceBs = updatedBalance
+                    autoApproved = false,
+                    title = "En revisión",
+                    message = "Tu referencia #$cleanRef fue enviada. La cuota #${installment.installmentNumber} quedó en revisión hasta que el administrador valide el pago.",
+                    updatedBalanceBs = loan.remainingBalanceBs
                 )
                 onComplete()
             }.onFailure { err ->
-                _actionMessage.value = err.localizedMessage ?: "Error al enviar el comprobante."
+                _actionMessage.value = err.localizedMessage ?: "Error al enviar la referencia de pago."
             }
         }
     }
@@ -572,15 +521,6 @@ class ApexGoldViewModel(
         generateSequence(error) { it.cause }
             .filterIsInstance<FirebaseFirestoreException>()
             .firstOrNull()
-
-    private data class Tuple6<A, B, C, D, E, F>(
-        val first: A,
-        val second: B,
-        val third: C,
-        val fourth: D,
-        val fifth: E,
-        val sixth: F
-    )
 
     companion object {
         private const val TAG = "ApexGoldVM"

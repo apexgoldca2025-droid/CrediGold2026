@@ -114,4 +114,29 @@ class ExampleUnitTest {
         assertFalse(contractWhole.endsWith(".00"))
         assertTrue(centsFormatted.contains("50"))
     }
+
+    @Test
+    fun `venezuelan active banks list includes major SUDEBAN banks and contract prints borrowerBank`() {
+        val banks = com.example.model.VenezuelanBanks.activeBanks
+        assertEquals(27, banks.size)
+        assertTrue(banks.any { it.contains("Banco de Venezuela") && it.startsWith("0102") })
+        assertTrue(banks.any { it.contains("Banesco") && it.startsWith("0134") })
+        assertTrue(banks.any { it.contains("Bancamiga") && it.startsWith("0172") })
+        assertTrue(banks.any { it.contains("Banco Nacional de Crédito") && it.startsWith("0191") })
+
+        val config = LendingConfig()
+        val quote = LoanCalculator.computeQuote(2000.0, 2, LoanFrequency.BIWEEKLY, config)
+        val contract = LoanCalculator.buildDigitalContract(
+            contractNumber = "AG-TEST-0001",
+            borrowerName = "Ana Perez",
+            borrowerCedula = "V-20111222",
+            borrowerEmail = "ana@example.com",
+            borrowerPhone = "04141112233",
+            borrowerAddress = "",
+            quote = quote,
+            config = config,
+            borrowerBank = "0134 - Banesco"
+        )
+        assertTrue(contract.contains("Banco receptor: 0134 - Banesco"))
+    }
 }

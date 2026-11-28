@@ -26,6 +26,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.AccountBalance
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Fingerprint
@@ -36,11 +37,15 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MenuAnchorType
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -66,6 +71,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.model.BorrowerProfile
@@ -73,6 +79,7 @@ import com.example.model.LendingConfig
 import com.example.model.LoanCalculator
 import com.example.model.LoanFrequency
 import com.example.model.LoanQuote
+import com.example.model.VenezuelanBanks
 import com.example.ui.auth.AdminLockIconButton
 import com.example.ui.auth.ApexBlueBackground
 import com.example.ui.auth.DeveloperFooter
@@ -98,6 +105,7 @@ fun OnboardingRegistrationScreen(
         cedula: String,
         email: String,
         phone: String,
+        bankName: String,
         address: String,
         pin: String,
         biometricEnabled: Boolean,
@@ -105,7 +113,7 @@ fun OnboardingRegistrationScreen(
     ) -> Unit
 ) {
     // Step 0: Mandatory Terms & Conditions BEFORE registration
-    // Step 1: Unique User, Email, Cedula, PIN & Biometric setup
+    // Step 1: Unique User, Email, Cedula, Bank, PIN & Biometric setup
     // Step 2: Bolívares Loan Calculator & Contract Confirmation
     var step by remember { mutableIntStateOf(0) }
     var acceptedTerms by remember { mutableStateOf(false) }
@@ -115,6 +123,7 @@ fun OnboardingRegistrationScreen(
     var cedula by remember { mutableStateOf("") }
     var email by remember { mutableStateOf(defaultEmail) }
     var phone by remember { mutableStateOf("") }
+    var bankName by remember { mutableStateOf("") }
     var address by remember { mutableStateOf("") }
     var pin by remember { mutableStateOf("") }
     var confirmPin by remember { mutableStateOf("") }
@@ -250,6 +259,8 @@ fun OnboardingRegistrationScreen(
                         onEmailChange = { email = it; localError = null },
                         phone = phone,
                         onPhoneChange = { phone = it; localError = null },
+                        bankName = bankName,
+                        onBankNameChange = { bankName = it; localError = null },
                         address = address,
                         onAddressChange = { address = it },
                         pin = pin,
@@ -260,7 +271,7 @@ fun OnboardingRegistrationScreen(
                         onBiometricChange = { biometricEnabled = it },
                         onNext = {
                             val err = validateAccountFields(
-                                fullName, username, cedula, email, phone, pin, confirmPin
+                                fullName, username, cedula, email, phone, bankName, pin, confirmPin
                             )
                             if (err != null) {
                                 localError = err
@@ -289,6 +300,7 @@ fun OnboardingRegistrationScreen(
                                 cedula,
                                 email,
                                 phone,
+                                bankName,
                                 address,
                                 pin,
                                 biometricEnabled,
@@ -349,7 +361,7 @@ private fun TermsAndConditionsGateStep(
                     • Días de gracia: ${config.graceDays} días continuos.
                     • Mora diaria por atraso: ${config.moraDailyPercent}% y recargo administrativo por atraso de ${config.lateFeePercent}%.
 
-                    4. CONTRATO AUTOMÁTICO Y COMPROBANTES: Al completar su registro se genera automáticamente un contrato digital enviado a su correo electrónico. Los pagos de cuotas requieren adjuntar el capture del comprobante desde la galería para su validación automática y actualización de saldo.
+                    4. CONTRATO AUTOMÁTICO Y PAGOS: Al completar su registro se genera automáticamente un contrato digital enviado a su correo electrónico. Los pagos de cuotas requieren reportar los últimos 4 dígitos de la referencia bancaria para su validación.
 
                     5. PRIVACIDAD Y SEGURIDAD BIOMÉTRICA: Su clave de acceso y huella digital protegen el ingreso al programa. Sus datos se almacenan de forma cifrada en la nube para la gestión exclusiva de su crédito.
                 """.trimIndent()
@@ -414,6 +426,7 @@ private fun TermsAndConditionsGateStep(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun AccountRegistrationStep(
     fullName: String,
@@ -426,6 +439,8 @@ private fun AccountRegistrationStep(
     onEmailChange: (String) -> Unit,
     phone: String,
     onPhoneChange: (String) -> Unit,
+    bankName: String,
+    onBankNameChange: (String) -> Unit,
     address: String,
     onAddressChange: (String) -> Unit,
     pin: String,
@@ -436,6 +451,8 @@ private fun AccountRegistrationStep(
     onBiometricChange: (Boolean) -> Unit,
     onNext: () -> Unit
 ) {
+    var bankMenuExpanded by remember { mutableStateOf(false) }
+
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(
             text = "Datos personales (Registro único)",
@@ -463,14 +480,6 @@ private fun AccountRegistrationStep(
             modifier = Modifier.fillMaxWidth().testTag("reg_username_input")
         )
         OutlinedTextField(
-            value = cedula,
-            onValueChange = onCedulaChange,
-            label = { Text("Cédula de Identidad *") },
-            placeholder = { Text("ej. V-24567890") },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth().testTag("reg_cedula_input")
-        )
-        OutlinedTextField(
             value = email,
             onValueChange = onEmailChange,
             label = { Text("Correo electrónico *") },
@@ -478,15 +487,80 @@ private fun AccountRegistrationStep(
             singleLine = true,
             modifier = Modifier.fillMaxWidth().testTag("reg_email_input")
         )
-        OutlinedTextField(
-            value = phone,
-            onValueChange = onPhoneChange,
-            label = { Text("Teléfono / WhatsApp *") },
-            placeholder = { Text("ej. 04141234567") },
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth().testTag("reg_phone_input")
-        )
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            OutlinedTextField(
+                value = cedula,
+                onValueChange = onCedulaChange,
+                label = { Text("Cédula *") },
+                placeholder = { Text("V-24567890") },
+                singleLine = true,
+                modifier = Modifier.weight(1f).testTag("reg_cedula_input")
+            )
+            OutlinedTextField(
+                value = phone,
+                onValueChange = onPhoneChange,
+                label = { Text("Teléfono *") },
+                placeholder = { Text("04141234567") },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                singleLine = true,
+                modifier = Modifier.weight(1f).testTag("reg_phone_input")
+            )
+        }
+
+        ExposedDropdownMenuBox(
+            expanded = bankMenuExpanded,
+            onExpandedChange = { bankMenuExpanded = !bankMenuExpanded },
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            OutlinedTextField(
+                value = bankName,
+                onValueChange = {},
+                readOnly = true,
+                singleLine = true,
+                label = { Text("Banco receptor (Venezuela) *") },
+                placeholder = { Text("Selecciona tu banco") },
+                leadingIcon = {
+                    Icon(
+                        imageVector = Icons.Rounded.AccountBalance,
+                        contentDescription = null,
+                        tint = ApexGoldBright
+                    )
+                },
+                trailingIcon = {
+                    ExposedDropdownMenuDefaults.TrailingIcon(expanded = bankMenuExpanded)
+                },
+                colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .menuAnchor(MenuAnchorType.PrimaryNotEditable)
+                    .testTag("reg_bank_dropdown")
+            )
+            ExposedDropdownMenu(
+                expanded = bankMenuExpanded,
+                onDismissRequest = { bankMenuExpanded = false }
+            ) {
+                VenezuelanBanks.activeBanks.forEach { bankOption ->
+                    DropdownMenuItem(
+                        text = {
+                            Text(
+                                text = bankOption,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        },
+                        onClick = {
+                            onBankNameChange(bankOption)
+                            bankMenuExpanded = false
+                        }
+                    )
+                }
+            }
+        }
+
         OutlinedTextField(
             value = address,
             onValueChange = onAddressChange,
@@ -769,6 +843,7 @@ private fun validateAccountFields(
     cedula: String,
     email: String,
     phone: String,
+    bankName: String,
     pin: String,
     confirmPin: String
 ): String? {
@@ -777,6 +852,7 @@ private fun validateAccountFields(
     if (cedula.trim().length < 5) return "Ingresa un número de cédula válido."
     if (!email.contains("@") || email.trim().length < 5) return "Ingresa un correo electrónico válido."
     if (phone.trim().length < 7) return "Ingresa un número de teléfono válido."
+    if (bankName.isBlank()) return "Selecciona tu banco de la lista."
     if (pin.length < 4) return "La clave PIN debe tener entre 4 y 6 dígitos."
     if (pin != confirmPin) return "Las claves PIN no coinciden."
     return null
