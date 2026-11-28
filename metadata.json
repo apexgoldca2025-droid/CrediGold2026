@@ -1,0 +1,6 @@
+{
+  "name": "ApexGold",
+  "description": "Plataforma de financiamiento y microcréditos en bolívares de ApexGold con gestión de cuotas, contratos automáticos, validación de comprobantes y panel de administrador.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

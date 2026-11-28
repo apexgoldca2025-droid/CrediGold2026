@@ -1,0 +1,1488 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0B172D" />
+  <title>ApexGold • CREDIGOLD</title>
+  <style>
+    :root {
+      --obsidian: #0B172D;
+      --navy: #162747;
+      --gold: #F5C451;
+      --gold-dark: #9A7209;
+      --gold-soft: #FEF3C7;
+      --emerald: #059669;
+      --emerald-soft: #D1FAE5;
+      --amber: #D97706;
+      --amber-soft: #FEF3C7;
+      --crimson: #DC2626;
+      --crimson-soft: #FEE2E2;
+      --bg: #F8FAFC;
+      --surface: #FFFFFF;
+      --surface-var: #F1F5F9;
+      --text: #0F172A;
+      --muted: #475569;
+      --outline: #E2E8F0;
+      --radius: 18px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Arial, sans-serif;
+    }
+
+    body {
+      background: #E2E8F0;
+      color: var(--text);
+      min-height: 100dvh;
+      display: flex;
+      justify-content: center;
+    }
+
+    .app-shell {
+      width: 100%;
+      max-width: 520px;
+      min-height: 100dvh;
+      background: var(--bg);
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      box-shadow: 0 12px 40px rgba(11, 23, 45, 0.14);
+    }
+
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: var(--surface);
+      border-bottom: 1px solid var(--outline);
+      padding: 14px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .topbar-title {
+      font-size: 1.08rem;
+      font-weight: 800;
+      color: var(--obsidian);
+      letter-spacing: -0.01em;
+    }
+
+    .topbar-sub {
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .icon-btn {
+      position: relative;
+      min-width: 44px;
+      min-height: 44px;
+      border-radius: 12px;
+      border: 1px solid var(--outline);
+      background: var(--surface-var);
+      color: var(--obsidian);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      font-size: 1.15rem;
+    }
+
+    .badge {
+      position: absolute;
+      top: -5px;
+      right: -5px;
+      background: var(--crimson);
+      color: #FFFFFF;
+      font-size: 0.7rem;
+      font-weight: 800;
+      min-width: 20px;
+      height: 20px;
+      border-radius: 999px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0 5px;
+    }
+
+    .main-content {
+      flex: 1;
+      padding: 16px 16px 128px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--outline);
+      border-radius: var(--radius);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .hero-card {
+      background: linear-gradient(155deg, var(--navy) 0%, var(--obsidian) 100%);
+      color: #FFFFFF;
+      border: none;
+      border-radius: 22px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .yellow-admin-box {
+      background: var(--amber-soft);
+      border: 1.5px solid var(--amber);
+      border-radius: var(--radius);
+      padding: 16px;
+      color: #000000;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .yellow-admin-box * {
+      color: #000000;
+    }
+
+    .emerald-box {
+      background: var(--emerald-soft);
+      border: 1.5px solid var(--emerald);
+      border-radius: var(--radius);
+      padding: 16px;
+      color: #000000;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .pago-movil-card {
+      background: var(--gold-soft);
+      border: 1px solid rgba(154, 114, 9, 0.35);
+      border-radius: 16px;
+      padding: 14px;
+      color: #000000;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .row-between {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 5px 10px;
+      border-radius: 999px;
+      font-size: 0.76rem;
+      font-weight: 700;
+    }
+
+    .pill-gold {
+      background: rgba(245, 196, 81, 0.22);
+      color: var(--gold);
+    }
+
+    .pill-emerald {
+      background: var(--emerald-soft);
+      color: var(--emerald);
+    }
+
+    .pill-amber {
+      background: var(--amber-soft);
+      color: #92400E;
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 8px;
+      background: rgba(255, 255, 255, 0.18);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      background: var(--gold);
+      border-radius: 999px;
+      transition: width 0.25s ease;
+    }
+
+    label {
+      font-size: 0.84rem;
+      font-weight: 600;
+      color: var(--text);
+      display: block;
+      margin-bottom: 4px;
+    }
+
+    input[type="text"],
+    input[type="email"],
+    input[type="tel"],
+    input[type="password"],
+    input[type="number"],
+    textarea {
+      width: 100%;
+      min-height: 46px;
+      padding: 10px 12px;
+      border: 1px solid #CBD5E1;
+      border-radius: 12px;
+      font-size: 0.95rem;
+      background: #FFFFFF;
+      color: var(--text);
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--obsidian);
+    }
+
+    .btn {
+      min-height: 48px;
+      border: none;
+      border-radius: 14px;
+      padding: 10px 16px;
+      font-size: 0.94rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: opacity 0.15s ease;
+    }
+
+    .btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background: var(--obsidian);
+      color: #FFFFFF;
+      width: 100%;
+    }
+
+    .btn-gold {
+      background: var(--gold);
+      color: #000000;
+      width: 100%;
+    }
+
+    .btn-emerald {
+      background: var(--emerald);
+      color: #FFFFFF !important;
+      width: 100%;
+    }
+
+    .btn-outline {
+      background: transparent;
+      border: 1.5px solid var(--outline);
+      color: var(--text);
+    }
+
+    .btn-copy-bank {
+      min-height: 36px;
+      padding: 6px 12px;
+      border-radius: 10px;
+      background: var(--gold);
+      border: 1px solid var(--gold-dark);
+      color: #000000;
+      font-size: 0.8rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      white-space: nowrap;
+    }
+
+    .btn-copy-bank.copied {
+      background: var(--emerald-soft);
+      border-color: var(--emerald);
+      color: #000000;
+    }
+
+    .chip-group {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .chip {
+      flex: 1;
+      min-width: 82px;
+      min-height: 44px;
+      border-radius: 12px;
+      border: 1.5px solid var(--outline);
+      background: var(--surface);
+      color: var(--text);
+      font-weight: 700;
+      font-size: 0.88rem;
+      cursor: pointer;
+      padding: 8px 10px;
+    }
+
+    .chip.selected {
+      background: var(--obsidian);
+      color: var(--gold);
+      border-color: var(--obsidian);
+    }
+
+    .surface-muted {
+      background: var(--surface-var);
+      border-radius: 14px;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .dropdown-header {
+      width: 100%;
+      border: none;
+      background: var(--surface-var);
+      border-radius: 16px;
+      padding: 14px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      text-align: left;
+      cursor: pointer;
+      color: var(--text);
+    }
+
+    .bottom-dock {
+      position: fixed;
+      bottom: 0;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 100%;
+      max-width: 520px;
+      background: var(--surface);
+      border-top: 1px solid var(--outline);
+      z-index: 30;
+      padding-bottom: env(safe-area-inset-bottom, 4px);
+    }
+
+    .nav-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+    }
+
+    .nav-item {
+      border: none;
+      background: transparent;
+      padding: 10px 6px 6px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      font-size: 0.76rem;
+      font-weight: 600;
+      color: var(--muted);
+      cursor: pointer;
+    }
+
+    .nav-item.active {
+      color: var(--obsidian);
+      font-weight: 800;
+    }
+
+    .dev-footer {
+      text-align: center;
+      font-size: 0.74rem;
+      font-weight: 600;
+      color: var(--muted);
+      padding: 4px 10px 8px;
+      border-top: 1px solid #F1F5F9;
+    }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(11, 23, 45, 0.58);
+      z-index: 50;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      padding: 12px;
+    }
+
+    .modal-panel {
+      width: 100%;
+      max-width: 500px;
+      max-height: 90dvh;
+      overflow-y: auto;
+      background: var(--surface);
+      border-radius: 22px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .toast {
+      position: fixed;
+      top: 72px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--obsidian);
+      color: #FFFFFF;
+      padding: 10px 16px;
+      border-radius: 12px;
+      font-size: 0.86rem;
+      font-weight: 600;
+      z-index: 80;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.2);
+      max-width: 90%;
+      text-align: center;
+    }
+
+    .muted {
+      color: var(--muted);
+      font-size: 0.86rem;
+      line-height: 1.4;
+    }
+
+    .terms-box {
+      max-height: 150px;
+      overflow-y: auto;
+      font-size: 0.8rem;
+      line-height: 1.45;
+      color: var(--muted);
+      background: var(--surface-var);
+      border-radius: 12px;
+      padding: 12px;
+      border: 1px solid var(--outline);
+    }
+
+    .hidden {
+      display: none !important;
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div>
+        <div class="topbar-title">ApexGold • CREDIGOLD</div>
+        <div id="topbarSub" class="topbar-sub">Financiamiento digital en bolívares</div>
+      </div>
+      <button id="adminLockBtn" class="icon-btn" type="button" title="Panel Administrador" aria-label="Panel Administrador">
+        <span aria-hidden="true">&#128274;</span>
+        <span id="adminBadge" class="badge hidden">0</span>
+      </button>
+    </header>
+
+    <main id="appMain" class="main-content"></main>
+
+    <footer class="bottom-dock">
+      <nav id="bottomNav" class="nav-row hidden" aria-label="Navegación principal">
+        <button class="nav-item active" data-tab="credit" type="button">
+          <span aria-hidden="true">&#128179;</span>
+          <span>Mi Crédito</span>
+        </button>
+        <button class="nav-item" data-tab="request" type="button">
+          <span aria-hidden="true">&#10133;</span>
+          <span>Solicitar</span>
+        </button>
+        <button class="nav-item" data-tab="profile" type="button">
+          <span aria-hidden="true">&#128100;</span>
+          <span>Perfil</span>
+        </button>
+      </nav>
+      <div class="dev-footer">Desarrollado por Alfredo Belandria</div>
+    </footer>
+  </div>
+
+  <div id="modalRoot" class="hidden"></div>
+  <div id="toastRoot" class="toast hidden"></div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      const ADMIN_EMAIL = "belandrialfredo@gmail.com";
+      const STORAGE_KEY = "credigold_web_state_v1";
+
+      const defaultConfig = {
+        companyName: "ApexGold",
+        brandDisplayName: "CREDIGOLD",
+        minAmountBs: 500,
+        maxAmountBs: 50000,
+        tier1Percent: 8,
+        tier2Percent: 15,
+        tier3Percent: 22,
+        moraDailyPercent: 2.5,
+        lateFeePercent: 5,
+        graceDays: 2,
+        pagoMovilBank: "Banco de Venezuela (0102)",
+        pagoMovilPhone: "0414-1234567",
+        pagoMovilId: "J-50123456-0"
+      };
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            return {
+              config: Object.assign({}, defaultConfig, parsed.config || {}),
+              users: Array.isArray(parsed.users) ? parsed.users : [],
+              loans: Array.isArray(parsed.loans) ? parsed.loans : [],
+              payments: Array.isArray(parsed.payments) ? parsed.payments : [],
+              sessionUserId: parsed.sessionUserId || null,
+              unlocked: Boolean(parsed.unlocked),
+              showWelcome: Boolean(parsed.showWelcome),
+              adminMode: Boolean(parsed.adminMode),
+              activeTab: parsed.activeTab || "credit"
+            };
+          }
+        } catch (e) {
+          // Ignore corrupted state
+        }
+        return {
+          config: Object.assign({}, defaultConfig),
+          users: [],
+          loans: [],
+          payments: [],
+          sessionUserId: null,
+          unlocked: false,
+          showWelcome: false,
+          adminMode: false,
+          activeTab: "credit"
+        };
+      }
+
+      const state = loadState();
+      let scheduleExpanded = false;
+      let regDraft = {
+        amountBs: 10000,
+        installments: 2,
+        frequency: "BIWEEKLY"
+      };
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (e) {
+          showToast("Almacenamiento local lleno en el navegador.");
+        }
+      }
+
+      function round2(n) {
+        return Math.round(n * 100) / 100;
+      }
+
+      function formatBs(n) {
+        const val = Number(n || 0);
+        return "Bs. " + val.toLocaleString("es-VE", {
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2
+        });
+      }
+
+      function formatDate(ms) {
+        if (!ms) return "Por definir";
+        return new Date(ms).toLocaleDateString("es-VE", {
+          day: "2-digit",
+          month: "short",
+          year: "numeric"
+        });
+      }
+
+      function chargePercent(count, freq) {
+        const base = count === 1
+          ? state.config.tier1Percent
+          : count === 2
+            ? state.config.tier2Percent
+            : state.config.tier3Percent;
+        return freq === "MONTHLY" ? round2(base * 1.5) : base;
+      }
+
+      function computeQuote(principalBs, count, freq, startMs) {
+        const pct = chargePercent(count, freq);
+        const profitBs = round2(principalBs * (pct / 100));
+        const totalPayableBs = round2(principalBs + profitBs);
+        const installmentAmountBs = round2(totalPayableBs / count);
+        const days = freq === "MONTHLY" ? 30 : 15;
+        const dates = [];
+        for (let i = 1; i <= count; i++) {
+          dates.push(startMs + i * days * 86400000);
+        }
+        return {
+          principalBs: round2(principalBs),
+          installmentCount: count,
+          frequency: freq,
+          chargePercent: pct,
+          profitBs,
+          totalPayableBs,
+          installmentAmountBs,
+          dates
+        };
+      }
+
+      async function hashPin(pin) {
+        if (window.crypto && window.crypto.subtle) {
+          const data = new TextEncoder().encode("credigold:" + pin);
+          const buf = await window.crypto.subtle.digest("SHA-256", data);
+          return Array.from(new Uint8Array(buf))
+            .map((b) => b.toString(16).padStart(2, "0"))
+            .join("");
+        }
+        return btoa(unescape(encodeURIComponent("credigold:" + pin)));
+      }
+
+      function isLoanInProgress(loan) {
+        if (!loan) return false;
+        if (loan.status === "PAID" || loan.status === "CANCELLED") return false;
+        if (loan.status === "PENDING_DISBURSEMENT") return true;
+        return loan.remainingBalanceBs > 0.05 || loan.paidInstallments < loan.installmentCount;
+      }
+
+      function currentUser() {
+        return state.users.find((u) => u.id === state.sessionUserId) || null;
+      }
+
+      function isAdminUser(user) {
+        return Boolean(user && user.email && user.email.toLowerCase() === ADMIN_EMAIL.toLowerCase());
+      }
+
+      function showToast(msg) {
+        const el = document.getElementById("toastRoot");
+        el.textContent = msg;
+        el.classList.remove("hidden");
+        clearTimeout(showToast._t);
+        showToast._t = setTimeout(() => el.classList.add("hidden"), 2800);
+      }
+
+      function notifyBrowser(title, body) {
+        if ("Notification" in window && Notification.permission === "granted") {
+          try {
+            new Notification(title, { body });
+          } catch (e) {
+            // Ignore blocked notification
+          }
+        }
+      }
+
+      function el(tag, attrs, children) {
+        const node = document.createElement(tag);
+        if (attrs) {
+          Object.keys(attrs).forEach((k) => {
+            if (k === "class") node.className = attrs[k];
+            else if (k === "text") node.textContent = attrs[k];
+            else if (k === "onClick") node.addEventListener("click", attrs[k]);
+            else node.setAttribute(k, attrs[k]);
+          });
+        }
+        if (Array.isArray(children)) {
+          children.forEach((c) => {
+            if (c) node.appendChild(typeof c === "string" ? document.createTextNode(c) : c);
+          });
+        }
+        return node;
+      }
+
+      function closeModal() {
+        const root = document.getElementById("modalRoot");
+        root.classList.add("hidden");
+        root.replaceChildren();
+      }
+
+      function buildSimulatorNode(submitLabel, onSubmit) {
+        const wrap = el("div", { class: "card" });
+        const amountLabel = el("label", {
+          text: "Monto a solicitar: " + formatBs(regDraft.amountBs)
+        });
+        const range = el("input", {
+          type: "range",
+          min: String(state.config.minAmountBs),
+          max: String(state.config.maxAmountBs),
+          step: "100",
+          value: String(regDraft.amountBs)
+        });
+
+        const countRow = el("div", { class: "chip-group" });
+        const freqRow = el("div", { class: "chip-group" });
+        const summaryBox = el("div", { class: "surface-muted" });
+
+        function refreshPreview() {
+          amountLabel.textContent = "Monto a solicitar: " + formatBs(regDraft.amountBs);
+          const q = computeQuote(regDraft.amountBs, regDraft.installments, regDraft.frequency, Date.now());
+          summaryBox.replaceChildren(
+            rowKv("Porcentaje del plan (" + q.installmentCount + " cuota" + (q.installmentCount > 1 ? "s" : "") + ")", q.chargePercent + "%"),
+            rowKv("Cuota estimada", formatBs(q.installmentAmountBs)),
+            rowKv("Total a pagar", formatBs(q.totalPayableBs), true)
+          );
+          Array.from(countRow.children).forEach((btn) => {
+            btn.classList.toggle("selected", Number(btn.dataset.count) === regDraft.installments);
+          });
+          Array.from(freqRow.children).forEach((btn) => {
+            btn.classList.toggle("selected", btn.dataset.freq === regDraft.frequency);
+          });
+        }
+
+        [1, 2, 3].forEach((n) => {
+          const btn = el("button", {
+            type: "button",
+            class: "chip",
+            text: n + (n === 1 ? " cuota" : " cuotas"),
+            onClick: () => {
+              regDraft.installments = n;
+              refreshPreview();
+            }
+          });
+          btn.dataset.count = String(n);
+          countRow.appendChild(btn);
+        });
+
+        [
+          { id: "BIWEEKLY", label: "Cada 15 días" },
+          { id: "MONTHLY", label: "Cada 30 días" }
+        ].forEach((f) => {
+          const btn = el("button", {
+            type: "button",
+            class: "chip",
+            text: f.label,
+            onClick: () => {
+              regDraft.frequency = f.id;
+              refreshPreview();
+            }
+          });
+          btn.dataset.freq = f.id;
+          freqRow.appendChild(btn);
+        });
+
+        range.addEventListener("input", () => {
+          regDraft.amountBs = Number(range.value);
+          refreshPreview();
+        });
+
+        wrap.appendChild(amountLabel);
+        wrap.appendChild(range);
+        wrap.appendChild(el("label", { text: "Cantidad de cuotas (máximo 3)" }));
+        wrap.appendChild(countRow);
+        wrap.appendChild(el("label", { text: "Frecuencia de pago" }));
+        wrap.appendChild(freqRow);
+        wrap.appendChild(summaryBox);
+        wrap.appendChild(el("button", {
+          type: "button",
+          class: "btn btn-primary",
+          text: submitLabel,
+          onClick: () => {
+            const q = computeQuote(regDraft.amountBs, regDraft.installments, regDraft.frequency, Date.now());
+            onSubmit(q);
+          }
+        }));
+        refreshPreview();
+        return wrap;
+      }
+
+      function rowKv(k, v, bold) {
+        return el("div", { class: "row-between" }, [
+          el("span", { class: "muted", text: k }),
+          el("strong", {
+            text: v,
+            style: bold ? "color:#0B172D;font-size:1rem;" : "color:#0F172A;font-size:0.9rem;"
+          })
+        ]);
+      }
+
+      function createLoanRecord(user, quote) {
+        const now = Date.now();
+        const loanId = "loan_" + now + "_" + Math.floor(Math.random() * 1000);
+        const contractNumber = "AG-" + new Date(now).toISOString().slice(0, 10).replace(/-/g, "") + "-" + (now % 10000);
+        const installments = quote.dates.map((due, idx) => ({
+          id: "cuota_" + (idx + 1),
+          installmentNumber: idx + 1,
+          dueDateMs: due,
+          amountBs: quote.installmentAmountBs,
+          status: "PENDING",
+          paidAtMs: 0
+        }));
+
+        const loan = {
+          id: loanId,
+          userId: user.id,
+          borrowerName: user.fullName,
+          borrowerCedula: user.cedula,
+          borrowerEmail: user.email,
+          borrowerPhone: user.phone,
+          principalBs: quote.principalBs,
+          installmentCount: quote.installmentCount,
+          frequency: quote.frequency,
+          chargePercent: quote.chargePercent,
+          totalPayableBs: quote.totalPayableBs,
+          installmentAmountBs: quote.installmentAmountBs,
+          paidAmountBs: 0,
+          remainingBalanceBs: quote.totalPayableBs,
+          paidInstallments: 0,
+          status: "PENDING_DISBURSEMENT",
+          disbursedAtMs: 0,
+          disbursementRef: "",
+          disbursementNotified: false,
+          contractNumber,
+          installments,
+          createdAtMs: now
+        };
+        state.loans.unshift(loan);
+        saveState();
+        if (isAdminUser(user)) {
+          notifyBrowser("Nueva solicitud CREDIGOLD", user.fullName + " solicitó " + formatBs(quote.principalBs));
+        }
+        return loan;
+      }
+
+      function renderAuth(main) {
+        const card = el("div", { class: "card" });
+        let mode = state.users.length > 0 ? "login" : "register";
+
+        function drawForm() {
+          card.replaceChildren();
+          const tabs = el("div", { class: "chip-group" });
+          const bLogin = el("button", {
+            type: "button",
+            class: "chip" + (mode === "login" ? " selected" : ""),
+            text: "Iniciar sesión",
+            onClick: () => { mode = "login"; drawForm(); }
+          });
+          const bReg = el("button", {
+            type: "button",
+            class: "chip" + (mode === "register" ? " selected" : ""),
+            text: "Crear cuenta",
+            onClick: () => { mode = "register"; drawForm(); }
+          });
+          tabs.append(bLogin, bReg);
+          card.appendChild(tabs);
+
+          if (mode === "login") {
+            const idInput = el("input", { type: "text", placeholder: "Usuario, cédula o correo" });
+            const pinInput = el("input", { type: "password", placeholder: "Clave / PIN (4 a 6 dígitos)" });
+            card.append(
+              el("h2", { text: "Bienvenido a CREDIGOLD", style: "font-size:1.25rem;" }),
+              el("p", { class: "muted", text: "Ingresa con tu usuario y clave registrada." }),
+              el("div", null, [el("label", { text: "Usuario o correo" }), idInput]),
+              el("div", null, [el("label", { text: "Clave / PIN" }), pinInput]),
+              el("button", {
+                type: "button",
+                class: "btn btn-primary",
+                text: "Entrar",
+                onClick: async () => {
+                  const key = idInput.value.trim().toLowerCase();
+                  const pin = pinInput.value.trim();
+                  const user = state.users.find((u) =>
+                    u.username.toLowerCase() === key ||
+                    u.email.toLowerCase() === key ||
+                    u.cedula.toLowerCase() === key
+                  );
+                  if (!user) {
+                    showToast("Usuario no encontrado. Crea tu cuenta primero.");
+                    return;
+                  }
+                  const h = await hashPin(pin);
+                  if (h !== user.pinHash) {
+                    showToast("Clave incorrecta.");
+                    return;
+                  }
+                  state.sessionUserId = user.id;
+                  state.unlocked = true;
+                  state.showWelcome = true;
+                  state.adminMode = false;
+                  saveState();
+                  render();
+                }
+              })
+            );
+          } else {
+            const nameInput = el("input", { type: "text", placeholder: "Nombre y apellido" });
+            const userInput = el("input", { type: "text", placeholder: "Ej: juanperez" });
+            const cedulaInput = el("input", { type: "text", placeholder: "Ej: V-12345678" });
+            const emailInput = el("input", { type: "email", placeholder: "correo@ejemplo.com" });
+            const phoneInput = el("input", { type: "tel", placeholder: "0414-0000000" });
+            const pinInput = el("input", { type: "password", placeholder: "Mínimo 4 caracteres o dígitos" });
+            const termsCheck = el("input", { type: "checkbox", id: "termsCheck" });
+            const termsRow = el("label", {
+              for: "termsCheck",
+              style: "display:flex;align-items:flex-start;gap:8px;font-weight:500;cursor:pointer;"
+            }, [
+              termsCheck,
+              el("span", { text: "He leído y acepto obligatoriamente los Términos y Condiciones de ApexGold / CREDIGOLD." })
+            ]);
+
+            const simContainer = el("div");
+            let selectedQuote = computeQuote(regDraft.amountBs, regDraft.installments, regDraft.frequency, Date.now());
+            const simNode = buildSimulatorNode("Aceptar términos, registrarme y solicitar", async (q) => {
+              selectedQuote = q;
+              const fullName = nameInput.value.trim();
+              const username = userInput.value.trim().toLowerCase();
+              const cedula = cedulaInput.value.trim().toUpperCase();
+              const email = emailInput.value.trim().toLowerCase();
+              const phone = phoneInput.value.trim();
+              const pin = pinInput.value.trim();
+
+              if (!termsCheck.checked) {
+                showToast("Debes aceptar los términos y condiciones obligatoriamente.");
+                return;
+              }
+              if (fullName.length < 3 || username.length < 3 || cedula.length < 5 || !email.includes("@") || phone.length < 7 || pin.length < 4) {
+                showToast("Completa todos los datos correctamente (clave mín. 4 caracteres).");
+                return;
+              }
+              if (state.users.some((u) => u.cedula === cedula || u.email === email || u.username === username || u.phone === phone)) {
+                showToast("Ya existe una cuenta registrada con esta cédula, usuario, correo o teléfono.");
+                return;
+              }
+              if ("Notification" in window && Notification.permission === "default") {
+                try { await Notification.requestPermission(); } catch (e) {}
+              }
+              const user = {
+                id: "usr_" + Date.now(),
+                fullName,
+                username,
+                cedula,
+                email,
+                phone,
+                pinHash: await hashPin(pin),
+                createdAtMs: Date.now()
+              };
+              state.users.push(user);
+              state.sessionUserId = user.id;
+              state.unlocked = true;
+              state.showWelcome = true;
+              state.activeTab = "credit";
+              createLoanRecord(user, selectedQuote);
+              saveState();
+              render();
+            });
+            simContainer.appendChild(simNode);
+
+            card.append(
+              el("h2", { text: "Registro en CREDIGOLD", style: "font-size:1.25rem;" }),
+              el("div", { class: "terms-box", text: "TÉRMINOS Y CONDICIONES CREDIGOLD: Al registrarte autorizas el uso de tus datos de identidad para gestionar tu financiamiento en bolívares. Solo se permite un crédito activo por persona; al completar todas tus cuotas podrás solicitar uno nuevo. El desembolso está sujeto a verificación y confirmación del administrador. Toda cuota vencida genera recargo por mora según el contrato digital." }),
+              termsRow,
+              el("div", null, [el("label", { text: "Nombre completo" }), nameInput]),
+              el("div", null, [el("label", { text: "Usuario" }), userInput]),
+              el("div", null, [el("label", { text: "Cédula" }), cedulaInput]),
+              el("div", null, [el("label", { text: "Correo electrónico" }), emailInput]),
+              el("div", null, [el("label", { text: "Teléfono" }), phoneInput]),
+              el("div", null, [el("label", { text: "Clave / PIN" }), pinInput]),
+              simContainer
+            );
+          }
+        }
+
+        drawForm();
+        main.appendChild(card);
+      }
+
+      function renderWelcome(main, user) {
+        const firstName = user.fullName.split(" ")[0] || user.fullName;
+        const card = el("div", { class: "hero-card", style: "text-align:center;padding:34px 22px;" }, [
+          el("div", { text: "✨", style: "font-size:2.4rem;" }),
+          el("h1", {
+            text: "Hola " + firstName + ", bienvenido a CREDIGOLD",
+            style: "font-size:1.55rem;line-height:1.25;color:#FFFFFF;"
+          }),
+          el("p", {
+            text: "Tu sesión está lista. Consulta tu crédito, copia los datos de Pago Móvil con un toque o solicita un financiamiento cuando no tengas deudas activas.",
+            style: "color:#CBD5E1;font-size:0.92rem;line-height:1.45;"
+          }),
+          el("button", {
+            type: "button",
+            class: "btn btn-gold",
+            text: "Continuar",
+            onClick: () => {
+              state.showWelcome = false;
+              saveState();
+              render();
+            }
+          })
+        ]);
+        main.appendChild(card);
+      }
+
+      function openPaymentModal(loan, inst) {
+        const root = document.getElementById("modalRoot");
+        root.replaceChildren();
+        root.className = "modal-backdrop";
+
+        const copyBtn = el("button", {
+          type: "button",
+          class: "btn-copy-bank",
+          text: "Copiar datos",
+          onClick: async () => {
+            const text = [
+              "Pago Móvil " + state.config.companyName,
+              "Banco: " + state.config.pagoMovilBank,
+              "Teléfono: " + state.config.pagoMovilPhone,
+              "RIF/Cédula: " + state.config.pagoMovilId,
+              "Monto: " + formatBs(inst.amountBs)
+            ].join("\n");
+            try {
+              await navigator.clipboard.writeText(text);
+            } catch (e) {
+              const ta = document.createElement("textarea");
+              ta.value = text;
+              document.body.appendChild(ta);
+              ta.select();
+              document.execCommand("copy");
+              document.body.removeChild(ta);
+            }
+            copyBtn.textContent = "Copiado ✓";
+            copyBtn.classList.add("copied");
+            showToast("Datos bancarios copiados");
+            setTimeout(() => {
+              copyBtn.textContent = "Copiar datos";
+              copyBtn.classList.remove("copied");
+            }, 2500);
+          }
+        });
+
+        const bankCard = el("div", { class: "pago-movil-card" }, [
+          el("div", { class: "row-between" }, [
+            el("strong", { text: "Datos Pago Móvil " + state.config.companyName, style: "color:#000000;" }),
+            copyBtn
+          ]),
+          el("div", { text: "Banco: " + state.config.pagoMovilBank }),
+          el("div", { text: "Teléfono: " + state.config.pagoMovilPhone }),
+          el("div", { text: "RIF / Cédula: " + state.config.pagoMovilId }),
+          el("strong", { text: "Monto exacto: " + formatBs(inst.amountBs) })
+        ]);
+
+        const refInput = el("input", { type: "text", placeholder: "Número de referencia del pago" });
+        const fileInput = el("input", { type: "file", accept: "image/*" });
+
+        const panel = el("div", { class: "modal-panel" }, [
+          el("div", { class: "row-between" }, [
+            el("h3", { text: "Pagar Cuota #" + inst.installmentNumber }),
+            el("button", { type: "button", class: "btn btn-outline", text: "Cerrar", style: "min-height:38px;padding:4px 12px;", onClick: closeModal })
+          ]),
+          bankCard,
+          el("div", null, [el("label", { text: "N° de referencia" }), refInput]),
+          el("div", null, [el("label", { text: "Capture del comprobante (opcional)" }), fileInput]),
+          el("button", {
+            type: "button",
+            class: "btn btn-primary",
+            text: "Registrar pago de cuota",
+            onClick: () => {
+              const ref = refInput.value.trim();
+              if (ref.length < 4 && fileInput.files.length === 0) {
+                showToast("Ingresa la referencia o adjunta el comprobante.");
+                return;
+              }
+              inst.status = "PAID";
+              inst.paidAtMs = Date.now();
+              loan.paidInstallments += 1;
+              loan.paidAmountBs = round2(loan.paidAmountBs + inst.amountBs);
+              loan.remainingBalanceBs = round2(Math.max(0, loan.totalPayableBs - loan.paidAmountBs));
+              if (loan.paidInstallments >= loan.installmentCount || loan.remainingBalanceBs <= 0.05) {
+                loan.status = "PAID";
+                loan.remainingBalanceBs = 0;
+              }
+              state.payments.unshift({
+                id: "pay_" + Date.now(),
+                loanId: loan.id,
+                borrowerName: loan.borrowerName,
+                installmentNumber: inst.installmentNumber,
+                amountBs: inst.amountBs,
+                reference: ref || "Adjunto",
+                createdAtMs: Date.now()
+              });
+              saveState();
+              closeModal();
+              showToast(loan.status === "PAID"
+                ? "¡Crédito pagado por completo! Ya puedes solicitar otro."
+                : "Cuota #" + inst.installmentNumber + " pagada exitosamente.");
+              render();
+            }
+          })
+        ]);
+
+        root.appendChild(panel);
+      }
+
+      function renderCreditTab(main, user) {
+        const userLoans = state.loans.filter((l) => l.userId === user.id);
+        const blocking = userLoans.find(isLoanInProgress);
+        const activeLoan = blocking || userLoans[0] || null;
+
+        if (!activeLoan) {
+          main.appendChild(el("div", { class: "card" }, [
+            el("h2", { text: "Aún no tienes créditos activos" }),
+            el("p", { class: "muted", text: "Solicita tu financiamiento en bolívares con 1, 2 o máximo 3 cuotas cada 15 o 30 días." }),
+            el("button", {
+              type: "button",
+              class: "btn btn-primary",
+              text: "Solicitar financiamiento",
+              onClick: () => { state.activeTab = "request"; saveState(); render(); }
+            })
+          ]));
+          return;
+        }
+
+        if (activeLoan.status === "ACTIVE" && activeLoan.disbursedAtMs > 0 && !activeLoan.disbursementNotified) {
+          main.appendChild(el("div", { class: "emerald-box" }, [
+            el("strong", { text: "¡Desembolso confirmado!" }),
+            el("p", { text: "El dinero fue desembolsado a su cuenta exitosamente. Monto: " + formatBs(activeLoan.principalBs) }),
+            el("button", {
+              type: "button",
+              class: "btn btn-emerald",
+              text: "Ver mis fechas de pago",
+              onClick: () => {
+                activeLoan.disbursementNotified = true;
+                saveState();
+                render();
+              }
+            })
+          ]));
+        }
+
+        if (activeLoan.status === "PENDING_DISBURSEMENT") {
+          main.appendChild(el("div", { class: "hero-card" }, [
+            el("div", { class: "pill pill-gold", text: "En revisión de desembolso" }),
+            el("h2", { text: "Esperando para procesar su crédito", style: "color:#FFFFFF;" }),
+            el("p", {
+              text: "CREDIGOLD está verificando el monto solicitado (" + formatBs(activeLoan.principalBs) + ") para transferir el dinero a tu cuenta. Apenas sea desembolsado aparecerán tus fechas de pago.",
+              style: "color:#CBD5E1;font-size:0.9rem;line-height:1.45;"
+            }),
+            el("div", { class: "surface-muted", style: "background:rgba(255,255,255,0.08);" }, [
+              el("div", { class: "row-between" }, [
+                el("span", { text: "Monto solicitado", style: "color:#CBD5E1;font-size:0.86rem;" }),
+                el("strong", { text: formatBs(activeLoan.principalBs), style: "color:#F5C451;" })
+              ]),
+              el("div", { class: "row-between" }, [
+                el("span", { text: "Plan", style: "color:#CBD5E1;font-size:0.86rem;" }),
+                el("span", { text: activeLoan.installmentCount + " cuota(s) • " + (activeLoan.frequency === "MONTHLY" ? "Cada 30 días" : "Cada 15 días"), style: "color:#FFFFFF;font-size:0.86rem;" })
+              ])
+            ])
+          ]));
+          return;
+        }
+
+        const pct = activeLoan.installmentCount > 0 ? Math.round((activeLoan.paidInstallments / activeLoan.installmentCount) * 100) : 0;
+        main.appendChild(el("div", { class: "hero-card" }, [
+          el("div", { class: "row-between" }, [
+            el("div", null, [
+              el("div", { text: "SALDO PENDIENTE", style: "font-size:0.74rem;color:#F5C451;font-weight:700;" }),
+              el("div", { text: formatBs(activeLoan.remainingBalanceBs), style: "font-size:1.7rem;font-weight:800;" })
+            ]),
+            el("span", {
+              class: "pill " + (activeLoan.status === "PAID" ? "pill-emerald" : "pill-gold"),
+              text: activeLoan.status === "PAID" ? "Pagado" : "Activo"
+            })
+          ]),
+          el("div", { class: "progress-track" }, [
+            el("div", { class: "progress-fill", style: "width:" + pct + "%;" })
+          ]),
+          el("div", { class: "row-between", style: "font-size:0.84rem;color:#CBD5E1;" }, [
+            el("span", { text: "Capital: " + formatBs(activeLoan.principalBs) }),
+            el("span", { text: "Pagadas: " + activeLoan.paidInstallments + "/" + activeLoan.installmentCount })
+          ])
+        ]));
+
+        if (activeLoan.status === "PAID" && !blocking) {
+          main.appendChild(el("div", { class: "emerald-box" }, [
+            el("strong", { text: "¡Cumpliste todos tus pagos!" }),
+            el("p", { text: "Ya no tienes cuotas pendientes y puedes optar por un nuevo crédito en CREDIGOLD." }),
+            el("button", {
+              type: "button",
+              class: "btn btn-emerald",
+              text: "Solicitar nuevo crédito",
+              onClick: () => { state.activeTab = "request"; saveState(); render(); }
+            })
+          ]));
+        }
+
+        const featured = activeLoan.installments.find((i) => i.status !== "PAID") || activeLoan.installments[activeLoan.installments.length - 1];
+        const others = activeLoan.installments.filter((i) => i !== featured);
+
+        if (featured) {
+          main.appendChild(el("h3", {
+            text: featured.status === "PAID" ? "Última cuota pagada" : "Cuota pendiente más reciente",
+            style: "font-size:1.02rem;"
+          }));
+          main.appendChild(buildInstallmentCard(activeLoan, featured));
+        }
+
+        if (others.length > 0) {
+          const dropBtn = el("button", {
+            type: "button",
+            class: "dropdown-header",
+            onClick: () => {
+              scheduleExpanded = !scheduleExpanded;
+              render();
+            }
+          }, [
+            el("div", null, [
+              el("strong", { text: scheduleExpanded ? "Ocultar calendario de pagos" : "Ver calendario de pagos completo" }),
+              el("div", { class: "muted", text: others.length + " cuota(s) en lista desplegable" })
+            ]),
+            el("span", { text: scheduleExpanded ? "▲" : "▼" })
+          ]);
+          main.appendChild(dropBtn);
+          if (scheduleExpanded) {
+            others.forEach((inst) => main.appendChild(buildInstallmentCard(activeLoan, inst)));
+          }
+        }
+      }
+
+      function buildInstallmentCard(loan, inst) {
+        return el("div", { class: "card" }, [
+          el("div", { class: "row-between" }, [
+            el("div", null, [
+              el("strong", { text: "Cuota " + inst.installmentNumber + " de " + loan.installmentCount }),
+              el("div", { class: "muted", text: "Vence: " + formatDate(inst.dueDateMs) })
+            ]),
+            el("div", { style: "text-align:right;" }, [
+              el("div", { text: formatBs(inst.amountBs), style: "font-weight:800;" }),
+              inst.status === "PAID"
+                ? el("span", { class: "pill pill-emerald", text: "Pagada" })
+                : el("button", {
+                  type: "button",
+                  class: "btn btn-primary",
+                  style: "min-height:36px;padding:6px 12px;margin-top:4px;font-size:0.8rem;",
+                  text: "Pagar cuota",
+                  onClick: () => openPaymentModal(loan, inst)
+                })
+            ])
+          ])
+        ]);
+      }
+
+      function renderRequestTab(main, user) {
+        const blocking = state.loans.find((l) => l.userId === user.id && isLoanInProgress(l));
+        if (blocking) {
+          main.appendChild(el("div", { class: "card" }, [
+            el("span", { class: "pill pill-amber", text: "Crédito en curso" }),
+            el("h2", { text: "Solo se permite un crédito activo por persona" }),
+            el("p", {
+              class: "muted",
+              text: "Actualmente tienes un financiamiento de " + formatBs(blocking.principalBs) + ". Al completar todos los pagos de tus cuotas podrás optar por otro crédito."
+            }),
+            el("div", { class: "surface-muted" }, [
+              rowKv("Cuotas pagadas", blocking.paidInstallments + " de " + blocking.installmentCount),
+              rowKv("Saldo pendiente", formatBs(blocking.remainingBalanceBs), true)
+            ]),
+            el("button", {
+              type: "button",
+              class: "btn btn-primary",
+              text: "Ir a Mi Crédito",
+              onClick: () => { state.activeTab = "credit"; saveState(); render(); }
+            })
+          ]));
+          return;
+        }
+
+        main.appendChild(el("h2", { text: "Solicitar nuevo financiamiento" }));
+        main.appendChild(buildSimulatorNode("Solicitar préstamo", (quote) => {
+          createLoanRecord(user, quote);
+          state.activeTab = "credit";
+          saveState();
+          showToast("Solicitud enviada. Esperando desembolso del administrador.");
+          render();
+        }));
+      }
+
+      function renderProfileTab(main, user) {
+        main.appendChild(el("div", { class: "card" }, [
+          el("h2", { text: "Datos del titular" }),
+          rowKv("Nombre", user.fullName),
+          rowKv("Usuario", "@" + user.username),
+          rowKv("Cédula", user.cedula),
+          rowKv("Correo", user.email),
+          rowKv("Teléfono", user.phone)
+        ]));
+
+        main.appendChild(el("button", {
+          type: "button",
+          class: "btn btn-outline",
+          text: "Cerrar sesión",
+          onClick: () => {
+            state.sessionUserId = null;
+            state.unlocked = false;
+            state.adminMode = false;
+            saveState();
+            render();
+          }
+        }));
+      }
+
+      function renderAdminPanel(main, user) {
+        if (!isAdminUser(user)) {
+          main.appendChild(el("div", { class: "card" }, [
+            el("h2", { text: "Acceso exclusivo del Administrador" }),
+            el("p", {
+              class: "muted",
+              text: "Solo la cuenta autorizada de administrador puede abrir este panel y recibir alertas de nuevas solicitudes."
+            }),
+            el("button", {
+              type: "button",
+              class: "btn btn-primary",
+              text: "Volver a Mi Crédito",
+              onClick: () => { state.adminMode = false; saveState(); render(); }
+            })
+          ]));
+          return;
+        }
+
+        const pendingLoans = state.loans.filter((l) => l.status === "PENDING_DISBURSEMENT");
+        main.appendChild(el("div", { class: "row-between" }, [
+          el("h2", { text: "Panel Administrador" }),
+          el("button", {
+            type: "button",
+            class: "btn btn-outline",
+            style: "min-height:38px;padding:6px 12px;",
+            text: "Salir",
+            onClick: () => { state.adminMode = false; saveState(); render(); }
+          })
+        ]));
+
+        main.appendChild(el("h3", { text: "Solicitudes por desembolsar (" + pendingLoans.length + ")" }));
+
+        if (pendingLoans.length === 0) {
+          main.appendChild(el("div", { class: "card" }, [
+            el("p", { class: "muted", text: "No hay solicitudes pendientes de desembolso." })
+          ]));
+        } else {
+          pendingLoans.forEach((loan) => {
+            const box = el("div", { class: "yellow-admin-box" }, [
+              el("strong", { text: "Esperando tu confirmación de desembolso" }),
+              el("div", { text: "Solicitante: " + loan.borrowerName + " (" + loan.borrowerCedula + ")" }),
+              el("div", { text: "Teléfono: " + loan.borrowerPhone }),
+              el("strong", { text: "Monto a transferir: " + formatBs(loan.principalBs) + " • " + loan.installmentCount + " cuota(s)" }),
+              el("button", {
+                type: "button",
+                class: "btn btn-emerald",
+                text: "Confirmar dinero desembolsado",
+                onClick: () => {
+                  const now = Date.now();
+                  const days = loan.frequency === "MONTHLY" ? 30 : 15;
+                  loan.installments.forEach((inst) => {
+                    inst.dueDateMs = now + inst.installmentNumber * days * 86400000;
+                  });
+                  loan.status = "ACTIVE";
+                  loan.disbursedAtMs = now;
+                  loan.disbursementNotified = false;
+                  saveState();
+                  showToast("Desembolso confirmado. Fechas de pago activadas.");
+                  render();
+                }
+              })
+            ]);
+            main.appendChild(box);
+          });
+        }
+
+        const bankIn = el("input", { type: "text", value: state.config.pagoMovilBank });
+        const phoneIn = el("input", { type: "tel", value: state.config.pagoMovilPhone });
+        const idIn = el("input", { type: "text", value: state.config.pagoMovilId });
+
+        main.appendChild(el("div", { class: "card" }, [
+          el("h3", { text: "Datos Pago Móvil receptor" }),
+          el("div", null, [el("label", { text: "Banco" }), bankIn]),
+          el("div", null, [el("label", { text: "Teléfono" }), phoneIn]),
+          el("div", null, [el("label", { text: "RIF / Cédula" }), idIn]),
+          el("button", {
+            type: "button",
+            class: "btn btn-primary",
+            text: "Guardar configuración bancaria",
+            onClick: () => {
+              state.config.pagoMovilBank = bankIn.value.trim() || defaultConfig.pagoMovilBank;
+              state.config.pagoMovilPhone = phoneIn.value.trim() || defaultConfig.pagoMovilPhone;
+              state.config.pagoMovilId = idIn.value.trim() || defaultConfig.pagoMovilId;
+              saveState();
+              showToast("Datos de Pago Móvil actualizados.");
+            }
+          })
+        ]));
+      }
+
+      function render() {
+        const main = document.getElementById("appMain");
+        const nav = document.getElementById("bottomNav");
+        const sub = document.getElementById("topbarSub");
+        const badge = document.getElementById("adminBadge");
+
+        main.replaceChildren();
+        const user = currentUser();
+        const pendingCount = state.loans.filter((l) => l.status === "PENDING_DISBURSEMENT").length;
+
+        if (isAdminUser(user) && pendingCount > 0) {
+          badge.textContent = String(pendingCount);
+          badge.classList.remove("hidden");
+        } else {
+          badge.classList.add("hidden");
+        }
+
+        if (!user || !state.unlocked) {
+          nav.classList.add("hidden");
+          sub.textContent = "Registro y acceso seguro";
+          renderAuth(main);
+          return;
+        }
+
+        sub.textContent = "Hola, " + (user.fullName.split(" ")[0] || user.fullName);
+
+        if (state.adminMode) {
+          nav.classList.add("hidden");
+          renderAdminPanel(main, user);
+          return;
+        }
+
+        if (state.showWelcome) {
+          nav.classList.add("hidden");
+          renderWelcome(main, user);
+          return;
+        }
+
+        nav.classList.remove("hidden");
+        document.querySelectorAll(".nav-item").forEach((btn) => {
+          btn.classList.toggle("active", btn.dataset.tab === state.activeTab);
+        });
+
+        if (state.activeTab === "request") renderRequestTab(main, user);
+        else if (state.activeTab === "profile") renderProfileTab(main, user);
+        else renderCreditTab(main, user);
+      }
+
+      document.getElementById("adminLockBtn").addEventListener("click", () => {
+        const user = currentUser();
+        if (!user) {
+          showToast("Inicia sesión primero con la cuenta de administrador.");
+          return;
+        }
+        state.adminMode = !state.adminMode;
+        saveState();
+        render();
+      });
+
+      document.querySelectorAll(".nav-item").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.activeTab = btn.dataset.tab;
+          saveState();
+          render();
+        });
+      });
+
+      render();
+    })();
+  </script>
+</body>
+</html>

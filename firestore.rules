@@ -1,0 +1,380 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Core Primitives ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        (
+          'email_verified' in request.auth.token &&
+          request.auth.token.email_verified == true &&
+          'email' in request.auth.token &&
+          request.auth.token.email == 'belandrialfredo@gmail.com'
+        )
+      );
+    }
+
+    // --- Schema Validators ---
+    function isValidLendingConfig(data) {
+      return data.companyName is string && data.companyName.size() >= 2 && data.companyName.size() <= 60 &&
+             data.brandDisplayName is string && data.brandDisplayName.size() >= 2 && data.brandDisplayName.size() <= 60 &&
+             data.adminContactEmail is string && data.adminContactEmail.size() >= 3 && data.adminContactEmail.size() <= 120 &&
+             data.minAmountBs is number && data.minAmountBs > 0 &&
+             data.maxAmountBs is number && data.maxAmountBs >= data.minAmountBs &&
+             data.weeklyCommissionPercent is number && data.weeklyCommissionPercent >= 0 && data.weeklyCommissionPercent <= 100 &&
+             data.moraDailyPercent is number && data.moraDailyPercent >= 0 && data.moraDailyPercent <= 100 &&
+             data.lateFeePercent is number && data.lateFeePercent >= 0 && data.lateFeePercent <= 100 &&
+             data.graceDays is int && data.graceDays >= 0 && data.graceDays <= 30 &&
+             data.tier1Percent is number && data.tier1Percent >= 0 && data.tier1Percent <= 200 &&
+             data.tier2Percent is number && data.tier2Percent >= 0 && data.tier2Percent <= 200 &&
+             data.tier3Percent is number && data.tier3Percent >= 0 && data.tier3Percent <= 200 &&
+             data.tier4Percent is number && data.tier4Percent >= 0 && data.tier4Percent <= 200 &&
+             data.tier6Percent is number && data.tier6Percent >= 0 && data.tier6Percent <= 200 &&
+             data.tier8Percent is number && data.tier8Percent >= 0 && data.tier8Percent <= 200 &&
+             data.tier12Percent is number && data.tier12Percent >= 0 && data.tier12Percent <= 200 &&
+             data.pagoMovilBank is string && data.pagoMovilBank.size() >= 2 && data.pagoMovilBank.size() <= 80 &&
+             data.pagoMovilPhone is string && data.pagoMovilPhone.size() >= 6 && data.pagoMovilPhone.size() <= 30 &&
+             data.pagoMovilId is string && data.pagoMovilId.size() >= 5 && data.pagoMovilId.size() <= 30 &&
+             data.contractFooterNote is string && data.contractFooterNote.size() <= 500 &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidAdminRecord(data) {
+      return data.email is string && data.email.size() >= 5 && data.email.size() <= 120 &&
+             data.displayName is string && data.displayName.size() >= 2 && data.displayName.size() <= 80 &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidIdentityClaim(data) {
+      return data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128 &&
+             data.claimType in ['CEDULA', 'EMAIL', 'USERNAME', 'PHONE'] &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidBorrowerProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 80 &&
+             data.username is string && data.username.size() >= 3 && data.username.size() <= 40 &&
+             data.cedula is string && data.cedula.size() >= 5 && data.cedula.size() <= 24 &&
+             data.email is string && data.email.size() >= 5 && data.email.size() <= 120 &&
+             data.phone is string && data.phone.size() >= 7 && data.phone.size() <= 24 &&
+             data.address is string && data.address.size() <= 180 &&
+             data.pinHash is string && data.pinHash.size() == 64 &&
+             data.pinSalt is string && data.pinSalt.size() >= 16 && data.pinSalt.size() <= 64 &&
+             data.biometricEnabled is bool &&
+             data.status in ['ACTIVE', 'SUSPENDED'] &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidLoan(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.borrowerName is string && data.borrowerName.size() >= 2 && data.borrowerName.size() <= 80 &&
+             data.borrowerCedula is string && data.borrowerCedula.size() >= 5 && data.borrowerCedula.size() <= 24 &&
+             data.borrowerEmail is string && data.borrowerEmail.size() >= 5 && data.borrowerEmail.size() <= 120 &&
+             data.borrowerPhone is string && data.borrowerPhone.size() >= 7 && data.borrowerPhone.size() <= 24 &&
+             data.principalBs is number && data.principalBs > 0 && data.principalBs <= 10000000 &&
+             data.installmentCount is int && data.installmentCount >= 1 && data.installmentCount <= 52 &&
+             data.frequency in ['BIWEEKLY', 'MONTHLY', 'WEEKLY'] &&
+             data.weeklyCommissionPercent is number && data.weeklyCommissionPercent >= 0 && data.weeklyCommissionPercent <= 100 &&
+             data.chargePercent is number && data.chargePercent >= 0 && data.chargePercent <= 300 &&
+             data.profitBs is number && data.profitBs >= 0 &&
+             data.totalPayableBs is number && data.totalPayableBs > 0 &&
+             data.installmentAmountBs is number && data.installmentAmountBs > 0 &&
+             data.paidAmountBs is number && data.paidAmountBs >= 0 &&
+             data.remainingBalanceBs is number && data.remainingBalanceBs >= 0 &&
+             data.paidInstallments is int && data.paidInstallments >= 0 && data.paidInstallments <= data.installmentCount &&
+             data.moraDailyPercent is number && data.moraDailyPercent >= 0 && data.moraDailyPercent <= 100 &&
+             data.lateFeePercent is number && data.lateFeePercent >= 0 && data.lateFeePercent <= 100 &&
+             data.moraAccruedBs is number && data.moraAccruedBs >= 0 &&
+             data.status in ['PENDING_DISBURSEMENT', 'ACTIVE', 'IN_REVIEW', 'PAID', 'OVERDUE', 'CANCELLED'] &&
+             data.startDateEpochMs is int && data.startDateEpochMs > 0 &&
+             data.nextDueDateEpochMs is int && data.nextDueDateEpochMs >= 0 &&
+             data.disbursedAtEpochMs is int && data.disbursedAtEpochMs >= 0 &&
+             data.disbursementRef is string && data.disbursementRef.size() <= 60 &&
+             data.disbursementNotified is bool &&
+             data.contractNumber is string && data.contractNumber.size() >= 5 && data.contractNumber.size() <= 40 &&
+             data.contractText is string && data.contractText.size() >= 20 && data.contractText.size() <= 12000 &&
+             data.contractEmailSentAtMs is int && data.contractEmailSentAtMs >= 0 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidInstallment(data) {
+      return data.loanId is string && data.loanId.size() >= 1 && data.loanId.size() <= 128 &&
+             data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.installmentNumber is int && data.installmentNumber >= 1 && data.installmentNumber <= 52 &&
+             data.dueDateEpochMs is int && data.dueDateEpochMs > 0 &&
+             data.amountBs is number && data.amountBs > 0 &&
+             data.lateFeeBs is number && data.lateFeeBs >= 0 &&
+             data.paidAmountBs is number && data.paidAmountBs >= 0 &&
+             data.status in ['PENDING', 'IN_REVIEW', 'PAID', 'OVERDUE'] &&
+             data.paidAtEpochMs is int && data.paidAtEpochMs >= 0 &&
+             data.lastPaymentId is string && data.lastPaymentId.size() <= 128 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidPaymentProof(data) {
+      return data.loanId is string && data.loanId.size() >= 1 && data.loanId.size() <= 128 &&
+             data.installmentId is string && data.installmentId.size() >= 1 && data.installmentId.size() <= 128 &&
+             data.installmentNumber is int && data.installmentNumber >= 1 && data.installmentNumber <= 52 &&
+             data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.borrowerName is string && data.borrowerName.size() >= 2 && data.borrowerName.size() <= 80 &&
+             data.borrowerCedula is string && data.borrowerCedula.size() >= 5 && data.borrowerCedula.size() <= 24 &&
+             data.expectedAmountBs is number && data.expectedAmountBs > 0 &&
+             data.reportedAmountBs is number && data.reportedAmountBs >= 0 &&
+             data.referenceNumber is string && data.referenceNumber.size() <= 60 &&
+             data.bankName is string && data.bankName.size() <= 60 &&
+             data.receiptImageBase64 is string && data.receiptImageBase64.size() >= 10 && data.receiptImageBase64.size() <= 400000 &&
+             data.aiValidationStatus in ['AUTO_APPROVED', 'NEEDS_REVIEW', 'FAILED'] &&
+             data.aiSummary is string && data.aiSummary.size() <= 500 &&
+             data.aiConfidence is number && data.aiConfidence >= 0 && data.aiConfidence <= 1 &&
+             data.adminStatus in ['APPROVED', 'PENDING', 'REJECTED'] &&
+             data.adminNotes is string && data.adminNotes.size() <= 300 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // --- Collection Rules ---
+
+    // 1. Global Lending Config
+    match /config/{docId} {
+      allow get: if isSignedIn() && docId == 'lending_settings';
+      allow list: if isAdmin();
+      allow create, update: if isAdmin() && docId == 'lending_settings' &&
+        incoming().keys().hasAll([
+          'companyName', 'brandDisplayName', 'adminContactEmail',
+          'minAmountBs', 'maxAmountBs', 'weeklyCommissionPercent',
+          'moraDailyPercent', 'lateFeePercent', 'graceDays',
+          'tier1Percent', 'tier2Percent', 'tier3Percent',
+          'tier4Percent', 'tier6Percent', 'tier8Percent', 'tier12Percent',
+          'pagoMovilBank', 'pagoMovilPhone', 'pagoMovilId',
+          'contractFooterNote', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'companyName', 'brandDisplayName', 'adminContactEmail',
+          'minAmountBs', 'maxAmountBs', 'weeklyCommissionPercent',
+          'moraDailyPercent', 'lateFeePercent', 'graceDays',
+          'tier1Percent', 'tier2Percent', 'tier3Percent',
+          'tier4Percent', 'tier6Percent', 'tier8Percent', 'tier12Percent',
+          'pagoMovilBank', 'pagoMovilPhone', 'pagoMovilId',
+          'contractFooterNote', 'updatedAt'
+        ]) &&
+        isValidLendingConfig(incoming());
+      allow delete: if false;
+    }
+
+    // 2. Admins
+    match /admins/{uid} {
+      allow get: if isSignedIn() && isValidId(uid) && (request.auth.uid == uid || isAdmin());
+      allow list: if isAdmin();
+      allow create, update: if isAdmin() && isValidId(uid) &&
+        incoming().keys().hasAll(['email', 'displayName', 'createdAt']) &&
+        incoming().keys().hasOnly(['email', 'displayName', 'createdAt']) &&
+        isValidAdminRecord(incoming());
+      allow delete: if isAdmin() && isValidId(uid);
+    }
+
+    // 3. Unique Identity Claims (Anti-duplicate cedula / email / username / phone)
+    match /identity_claims/{claimKey} {
+      allow get: if isSignedIn() && isValidId(claimKey);
+      allow list: if false;
+      allow create: if isSignedIn() && isValidId(claimKey) &&
+        !exists(/databases/$(database)/documents/identity_claims/$(claimKey)) &&
+        incoming().ownerUid == request.auth.uid &&
+        incoming().keys().hasAll(['ownerUid', 'claimType', 'createdAt']) &&
+        incoming().keys().hasOnly(['ownerUid', 'claimType', 'createdAt']) &&
+        isValidIdentityClaim(incoming());
+      allow update: if false;
+      allow delete: if isValidId(claimKey) && (isAdmin() || (isSignedIn() && existing().ownerUid == request.auth.uid));
+    }
+
+    // 4. Borrower Profiles (PII isolated per user or admin)
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (request.auth.uid == userId || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isSignedIn() && isValidId(userId) &&
+        request.auth.uid == userId &&
+        incoming().userId == request.auth.uid &&
+        incoming().status == 'ACTIVE' &&
+        incoming().keys().hasAll([
+          'userId', 'fullName', 'username', 'cedula', 'email', 'phone',
+          'address', 'pinHash', 'pinSalt', 'biometricEnabled', 'status',
+          'createdAt', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'userId', 'fullName', 'username', 'cedula', 'email', 'phone',
+          'address', 'pinHash', 'pinSalt', 'biometricEnabled', 'status',
+          'createdAt', 'updatedAt'
+        ]) &&
+        isValidBorrowerProfile(incoming());
+      allow update: if isSignedIn() && isValidId(userId) &&
+        isValidBorrowerProfile(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        (
+          isAdmin() ||
+          (
+            request.auth.uid == userId &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'phone', 'address', 'pinHash', 'pinSalt', 'biometricEnabled', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isAdmin() && isValidId(userId);
+    }
+
+    // 5. Loans
+    match /loans/{loanId} {
+      allow get: if isSignedIn() && isValidId(loanId) && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() && isValidId(loanId) &&
+        incoming().userId == request.auth.uid &&
+        incoming().status == 'PENDING_DISBURSEMENT' &&
+        incoming().paidAmountBs == 0 &&
+        incoming().paidInstallments == 0 &&
+        incoming().disbursedAtEpochMs == 0 &&
+        incoming().disbursementNotified == false &&
+        incoming().keys().hasAll([
+          'userId', 'borrowerName', 'borrowerCedula', 'borrowerEmail', 'borrowerPhone',
+          'principalBs', 'installmentCount', 'frequency', 'weeklyCommissionPercent',
+          'chargePercent', 'profitBs', 'totalPayableBs', 'installmentAmountBs',
+          'paidAmountBs', 'remainingBalanceBs', 'paidInstallments',
+          'moraDailyPercent', 'lateFeePercent', 'moraAccruedBs',
+          'status', 'startDateEpochMs', 'nextDueDateEpochMs',
+          'disbursedAtEpochMs', 'disbursementRef', 'disbursementNotified',
+          'contractNumber', 'contractText', 'contractEmailSentAtMs',
+          'createdAt', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'userId', 'borrowerName', 'borrowerCedula', 'borrowerEmail', 'borrowerPhone',
+          'principalBs', 'installmentCount', 'frequency', 'weeklyCommissionPercent',
+          'chargePercent', 'profitBs', 'totalPayableBs', 'installmentAmountBs',
+          'paidAmountBs', 'remainingBalanceBs', 'paidInstallments',
+          'moraDailyPercent', 'lateFeePercent', 'moraAccruedBs',
+          'status', 'startDateEpochMs', 'nextDueDateEpochMs',
+          'disbursedAtEpochMs', 'disbursementRef', 'disbursementNotified',
+          'contractNumber', 'contractText', 'contractEmailSentAtMs',
+          'createdAt', 'updatedAt'
+        ]) &&
+        isValidLoan(incoming());
+      allow update: if isSignedIn() && isValidId(loanId) &&
+        isValidLoan(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        (
+          isAdmin() ||
+          (
+            existing().userId == request.auth.uid &&
+            existing().status != 'PENDING_DISBURSEMENT' &&
+            existing().status != 'CANCELLED' &&
+            existing().status != 'PAID' &&
+            incoming().remainingBalanceBs <= existing().remainingBalanceBs &&
+            incoming().paidAmountBs >= existing().paidAmountBs &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'paidAmountBs', 'remainingBalanceBs', 'paidInstallments',
+              'nextDueDateEpochMs', 'status', 'moraAccruedBs',
+              'disbursementNotified', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isAdmin() && isValidId(loanId);
+
+      // 5a. Installments Subcollection (denormalized userId for local evaluation)
+      match /installments/{installmentId} {
+        allow get: if isSignedIn() && isValidId(loanId) && isValidId(installmentId) &&
+          (existing().userId == request.auth.uid || isAdmin());
+        allow list: if isSignedIn() && isValidId(loanId) &&
+          (resource.data.userId == request.auth.uid || isAdmin());
+        allow create: if isSignedIn() && isValidId(loanId) && isValidId(installmentId) &&
+          incoming().userId == request.auth.uid &&
+          incoming().loanId == loanId &&
+          incoming().status == 'PENDING' &&
+          incoming().paidAmountBs == 0 &&
+          incoming().keys().hasAll([
+            'loanId', 'userId', 'installmentNumber', 'dueDateEpochMs',
+            'amountBs', 'lateFeeBs', 'paidAmountBs', 'status',
+            'paidAtEpochMs', 'lastPaymentId', 'createdAt', 'updatedAt'
+          ]) &&
+          incoming().keys().hasOnly([
+            'loanId', 'userId', 'installmentNumber', 'dueDateEpochMs',
+            'amountBs', 'lateFeeBs', 'paidAmountBs', 'status',
+            'paidAtEpochMs', 'lastPaymentId', 'createdAt', 'updatedAt'
+          ]) &&
+          isValidInstallment(incoming());
+        allow update: if isSignedIn() && isValidId(loanId) && isValidId(installmentId) &&
+          isValidInstallment(incoming()) &&
+          incoming().userId == existing().userId &&
+          incoming().loanId == existing().loanId &&
+          incoming().createdAt == existing().createdAt &&
+          (
+            isAdmin() ||
+            (
+              existing().userId == request.auth.uid &&
+              existing().status != 'PAID' &&
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'status', 'paidAmountBs', 'paidAtEpochMs', 'lastPaymentId', 'updatedAt'
+              ])
+            )
+          );
+        allow delete: if isAdmin() && isValidId(loanId) && isValidId(installmentId);
+      }
+    }
+
+    // 6. Payment Captures & AI Validation Logs
+    match /payments/{paymentId} {
+      allow get: if isSignedIn() && isValidId(paymentId) && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() && isValidId(paymentId) &&
+        incoming().userId == request.auth.uid &&
+        incoming().adminStatus in ['APPROVED', 'PENDING'] &&
+        exists(/databases/$(database)/documents/loans/$(incoming().loanId)) &&
+        get(/databases/$(database)/documents/loans/$(incoming().loanId)).data.userId == request.auth.uid &&
+        incoming().keys().hasAll([
+          'loanId', 'installmentId', 'installmentNumber', 'userId',
+          'borrowerName', 'borrowerCedula', 'expectedAmountBs', 'reportedAmountBs',
+          'referenceNumber', 'bankName', 'receiptImageBase64',
+          'aiValidationStatus', 'aiSummary', 'aiConfidence',
+          'adminStatus', 'adminNotes', 'createdAt', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'loanId', 'installmentId', 'installmentNumber', 'userId',
+          'borrowerName', 'borrowerCedula', 'expectedAmountBs', 'reportedAmountBs',
+          'referenceNumber', 'bankName', 'receiptImageBase64',
+          'aiValidationStatus', 'aiSummary', 'aiConfidence',
+          'adminStatus', 'adminNotes', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidPaymentProof(incoming());
+      allow update: if isSignedIn() && isValidId(paymentId) &&
+        isValidPaymentProof(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        isAdmin();
+      allow delete: if isAdmin() && isValidId(paymentId);
+    }
+  }
+}

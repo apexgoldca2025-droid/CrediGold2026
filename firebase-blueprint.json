@@ -1,0 +1,289 @@
+{
+  "entities": {
+    "LendingConfig": {
+      "title": "LendingConfig",
+      "description": "Global ApexGold lending program parameters, rates, mora rules, and Pago Movil instructions.",
+      "type": "object",
+      "properties": {
+        "companyName": { "type": "string" },
+        "brandDisplayName": { "type": "string" },
+        "adminContactEmail": { "type": "string" },
+        "minAmountBs": { "type": "number" },
+        "maxAmountBs": { "type": "number" },
+        "weeklyCommissionPercent": { "type": "number" },
+        "moraDailyPercent": { "type": "number" },
+        "lateFeePercent": { "type": "number" },
+        "graceDays": { "type": "integer" },
+        "tier1Percent": { "type": "number" },
+        "tier2Percent": { "type": "number" },
+        "tier3Percent": { "type": "number" },
+        "tier4Percent": { "type": "number" },
+        "tier6Percent": { "type": "number" },
+        "tier8Percent": { "type": "number" },
+        "tier12Percent": { "type": "number" },
+        "pagoMovilBank": { "type": "string" },
+        "pagoMovilPhone": { "type": "string" },
+        "pagoMovilId": { "type": "string" },
+        "contractFooterNote": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Must be FieldValue.serverTimestamp()" }
+      },
+      "required": [
+        "companyName",
+        "brandDisplayName",
+        "adminContactEmail",
+        "minAmountBs",
+        "maxAmountBs",
+        "weeklyCommissionPercent",
+        "moraDailyPercent",
+        "lateFeePercent",
+        "graceDays",
+        "tier1Percent",
+        "tier2Percent",
+        "tier3Percent",
+        "tier4Percent",
+        "tier6Percent",
+        "tier8Percent",
+        "tier12Percent",
+        "pagoMovilBank",
+        "pagoMovilPhone",
+        "pagoMovilId",
+        "contractFooterNote",
+        "updatedAt"
+      ]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Authorized administrator registry.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string" },
+        "displayName": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "displayName", "createdAt"]
+    },
+    "IdentityClaim": {
+      "title": "IdentityClaim",
+      "description": "Atomic uniqueness lock for cedula, email, username, and phone without exposing PII.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string" },
+        "claimType": { "type": "string", "enum": ["CEDULA", "EMAIL", "USERNAME", "PHONE"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "claimType", "createdAt"]
+    },
+    "BorrowerProfile": {
+      "title": "BorrowerProfile",
+      "description": "Registered ApexGold / CREDIGOLD borrower profile with hashed PIN and biometric preference.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "fullName": { "type": "string" },
+        "username": { "type": "string" },
+        "cedula": { "type": "string" },
+        "email": { "type": "string" },
+        "phone": { "type": "string" },
+        "address": { "type": "string" },
+        "pinHash": { "type": "string" },
+        "pinSalt": { "type": "string" },
+        "biometricEnabled": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["ACTIVE", "SUSPENDED"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "fullName",
+        "username",
+        "cedula",
+        "email",
+        "phone",
+        "address",
+        "pinHash",
+        "pinSalt",
+        "biometricEnabled",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Loan": {
+      "title": "Loan",
+      "description": "Active or completed Bolivar loan with dynamic commission, mora, profit, and digital contract.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "borrowerName": { "type": "string" },
+        "borrowerCedula": { "type": "string" },
+        "borrowerEmail": { "type": "string" },
+        "borrowerPhone": { "type": "string" },
+        "principalBs": { "type": "number" },
+        "installmentCount": { "type": "integer" },
+        "frequency": { "type": "string", "enum": ["BIWEEKLY", "MONTHLY", "WEEKLY"] },
+        "weeklyCommissionPercent": { "type": "number" },
+        "chargePercent": { "type": "number" },
+        "profitBs": { "type": "number" },
+        "totalPayableBs": { "type": "number" },
+        "installmentAmountBs": { "type": "number" },
+        "paidAmountBs": { "type": "number" },
+        "remainingBalanceBs": { "type": "number" },
+        "paidInstallments": { "type": "integer" },
+        "moraDailyPercent": { "type": "number" },
+        "lateFeePercent": { "type": "number" },
+        "moraAccruedBs": { "type": "number" },
+        "status": { "type": "string", "enum": ["PENDING_DISBURSEMENT", "ACTIVE", "IN_REVIEW", "PAID", "OVERDUE", "CANCELLED"] },
+        "startDateEpochMs": { "type": "integer" },
+        "nextDueDateEpochMs": { "type": "integer" },
+        "disbursedAtEpochMs": { "type": "integer" },
+        "disbursementRef": { "type": "string" },
+        "disbursementNotified": { "type": "boolean" },
+        "contractNumber": { "type": "string" },
+        "contractText": { "type": "string" },
+        "contractEmailSentAtMs": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "borrowerName",
+        "borrowerCedula",
+        "borrowerEmail",
+        "borrowerPhone",
+        "principalBs",
+        "installmentCount",
+        "frequency",
+        "weeklyCommissionPercent",
+        "chargePercent",
+        "profitBs",
+        "totalPayableBs",
+        "installmentAmountBs",
+        "paidAmountBs",
+        "remainingBalanceBs",
+        "paidInstallments",
+        "moraDailyPercent",
+        "lateFeePercent",
+        "moraAccruedBs",
+        "status",
+        "startDateEpochMs",
+        "nextDueDateEpochMs",
+        "disbursedAtEpochMs",
+        "disbursementRef",
+        "disbursementNotified",
+        "contractNumber",
+        "contractText",
+        "contractEmailSentAtMs",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Installment": {
+      "title": "Installment",
+      "description": "Individual scheduled cuota of a loan.",
+      "type": "object",
+      "properties": {
+        "loanId": { "type": "string" },
+        "userId": { "type": "string" },
+        "installmentNumber": { "type": "integer" },
+        "dueDateEpochMs": { "type": "integer" },
+        "amountBs": { "type": "number" },
+        "lateFeeBs": { "type": "number" },
+        "paidAmountBs": { "type": "number" },
+        "status": { "type": "string", "enum": ["PENDING", "IN_REVIEW", "PAID", "OVERDUE"] },
+        "paidAtEpochMs": { "type": "integer" },
+        "lastPaymentId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "loanId",
+        "userId",
+        "installmentNumber",
+        "dueDateEpochMs",
+        "amountBs",
+        "lateFeeBs",
+        "paidAmountBs",
+        "status",
+        "paidAtEpochMs",
+        "lastPaymentId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PaymentProof": {
+      "title": "PaymentProof",
+      "description": "Uploaded payment screenshot proof with automated Gemini AI validation and admin approval state.",
+      "type": "object",
+      "properties": {
+        "loanId": { "type": "string" },
+        "installmentId": { "type": "string" },
+        "installmentNumber": { "type": "integer" },
+        "userId": { "type": "string" },
+        "borrowerName": { "type": "string" },
+        "borrowerCedula": { "type": "string" },
+        "expectedAmountBs": { "type": "number" },
+        "reportedAmountBs": { "type": "number" },
+        "referenceNumber": { "type": "string" },
+        "bankName": { "type": "string" },
+        "receiptImageBase64": { "type": "string" },
+        "aiValidationStatus": { "type": "string", "enum": ["AUTO_APPROVED", "NEEDS_REVIEW", "FAILED"] },
+        "aiSummary": { "type": "string" },
+        "aiConfidence": { "type": "number" },
+        "adminStatus": { "type": "string", "enum": ["APPROVED", "PENDING", "REJECTED"] },
+        "adminNotes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "loanId",
+        "installmentId",
+        "installmentNumber",
+        "userId",
+        "borrowerName",
+        "borrowerCedula",
+        "expectedAmountBs",
+        "reportedAmountBs",
+        "referenceNumber",
+        "bankName",
+        "receiptImageBase64",
+        "aiValidationStatus",
+        "aiSummary",
+        "aiConfidence",
+        "adminStatus",
+        "adminNotes",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/config/lending_settings": {
+      "schema": { "$ref": "#/entities/LendingConfig" },
+      "description": "Global ApexGold program settings."
+    },
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Authorized admin accounts."
+    },
+    "/identity_claims/{claimKey}": {
+      "schema": { "$ref": "#/entities/IdentityClaim" },
+      "description": "Unique identity claims by hashed key."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/BorrowerProfile" },
+      "description": "Borrower profile and PII isolated per user."
+    },
+    "/loans/{loanId}": {
+      "schema": { "$ref": "#/entities/Loan" },
+      "description": "Loan records owned by borrowers and managed by admins."
+    },
+    "/loans/{loanId}/installments/{installmentId}": {
+      "schema": { "$ref": "#/entities/Installment" },
+      "description": "Installment schedule subcollection per loan."
+    },
+    "/payments/{paymentId}": {
+      "schema": { "$ref": "#/entities/PaymentProof" },
+      "description": "Payment capture proofs and validation logs."
+    }
+  }
+}

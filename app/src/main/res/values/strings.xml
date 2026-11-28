@@ -1,0 +1,10 @@
+<resources>
+    <string name="app_name">ApexGold</string>
+    <string name="brand_credigold">CREDIGOLD</string>
+    <string name="sign_in_with_google">Continuar con Google</string>
+    <string name="auth_subtitle">Financiamiento rápido en bolívares con total transparencia</string>
+    <string name="welcome_title_template">Hola %1$s, bienvenido a CREDIGOLD</string>
+    <string name="admin_panel_title">Panel de Administrador</string>
+    <string name="cd_admin_lock">Acceso de administrador</string>
+    <string name="cd_biometric_unlock">Desbloquear con huella digital</string>
+</resources>
