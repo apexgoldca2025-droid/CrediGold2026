@@ -44,6 +44,7 @@ import com.example.data.ApexGoldRepository
 import com.example.firebase.configureAppCheck
 import com.example.model.LoanStatus
 import com.example.ui.admin.AdminPanelScreen
+import com.example.ui.auth.ApexBlueBackground
 import com.example.ui.auth.AuthScreen
 import com.example.ui.auth.BiometricLockScreen
 import com.example.ui.auth.WelcomeScreen
@@ -232,17 +233,21 @@ private fun AuthenticatedSessionHost(
         }
     }
 
-    // Automatically launch email contract PDF dispatch upon completing registration / new loan
-    LaunchedEffect(pendingContract?.id) {
+    // Automatically launch email contract PDF dispatch only after Admin approves disbursement
+    LaunchedEffect(pendingContract?.id, pendingContract?.status) {
         val contractLoan = pendingContract ?: return@LaunchedEffect
-        ContractPdfHelper.generatePdfAndOpenEmail(
-            context = context,
-            contractNumber = contractLoan.contractNumber,
-            borrowerEmail = contractLoan.borrowerEmail,
-            borrowerName = contractLoan.borrowerName,
-            contractText = contractLoan.contractText
-        )
-        viewModel.clearPendingContractDispatch()
+        if (contractLoan.status != LoanStatus.PENDING_DISBURSEMENT.name) {
+            ContractPdfHelper.generatePdfAndOpenEmail(
+                context = context,
+                contractNumber = contractLoan.contractNumber,
+                borrowerEmail = contractLoan.borrowerEmail,
+                borrowerName = contractLoan.borrowerName,
+                contractText = contractLoan.contractText
+            )
+            viewModel.clearPendingContractDispatch()
+        } else {
+            viewModel.clearPendingContractDispatch()
+        }
     }
 
     val handleSignOut: () -> Unit = {
@@ -275,31 +280,39 @@ private fun AuthenticatedSessionHost(
 
     when (val state = profileState) {
         is UiState.Loading -> {
-            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    CircularProgressIndicator()
-                    Spacer(modifier = Modifier.height(12.dp))
-                    Text("Conectando con ApexGold...", style = MaterialTheme.typography.bodyMedium)
+            ApexBlueBackground {
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        CircularProgressIndicator(color = com.example.ui.theme.ApexGoldBright)
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Text(
+                            "Conectando con ApexGold...",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = androidx.compose.ui.graphics.Color.White
+                        )
+                    }
                 }
             }
         }
 
         is UiState.Error -> {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(24.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        text = state.message,
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.error
-                    )
-                    Spacer(modifier = Modifier.height(16.dp))
-                    Button(onClick = handleSignOut) {
-                        Text("Cerrar sesión")
+            ApexBlueBackground {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(24.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(
+                            text = state.message,
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                        Spacer(modifier = Modifier.height(16.dp))
+                        Button(onClick = handleSignOut) {
+                            Text("Cerrar sesión")
+                        }
                     }
                 }
             }

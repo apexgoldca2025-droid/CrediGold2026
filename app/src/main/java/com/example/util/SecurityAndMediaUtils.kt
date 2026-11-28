@@ -20,6 +20,7 @@ import androidx.fragment.app.FragmentActivity
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileOutputStream
+import java.io.OutputStream
 import java.security.MessageDigest
 import java.security.SecureRandom
 import java.text.NumberFormat
@@ -61,20 +62,41 @@ object SecurityUtils {
 }
 
 object FormatUtils {
-    private val bsFormat = NumberFormat.getNumberInstance(Locale("es", "VE")).apply {
+    private val veLocale = Locale("es", "VE")
+    private val bsIntFormat = NumberFormat.getNumberInstance(veLocale).apply {
+        minimumFractionDigits = 0
+        maximumFractionDigits = 0
+    }
+    private val bsDecFormat = NumberFormat.getNumberInstance(veLocale).apply {
         minimumFractionDigits = 2
         maximumFractionDigits = 2
     }
-    private val dateShortFmt = SimpleDateFormat("dd MMM yyyy", Locale("es", "VE"))
-    private val dateWithDayFmt = SimpleDateFormat("EEE, dd MMM", Locale("es", "VE"))
-    private val dateTimeFmt = SimpleDateFormat("dd/MM/yyyy HH:mm", Locale("es", "VE"))
+    private val dateShortFmt = SimpleDateFormat("dd MMM yyyy", veLocale)
+    private val dateWithDayFmt = SimpleDateFormat("EEE, dd MMM", veLocale)
+    private val dateTimeFmt = SimpleDateFormat("dd/MM/yyyy HH:mm", veLocale)
 
-    fun formatBs(amount: Double): String = "Bs. ${bsFormat.format(amount)}"
+    @Synchronized
+    fun formatBs(amount: Double): String {
+        val rounded = kotlin.math.round(amount * 100.0) / 100.0
+        val whole = kotlin.math.round(rounded)
+        val formatted = if (kotlin.math.abs(rounded - whole) < 0.005) {
+            bsIntFormat.format(whole.toLong())
+        } else {
+            bsDecFormat.format(rounded)
+        }
+        return "Bs. $formatted"
+    }
+
+    @Synchronized
     fun formatDateShort(epochMs: Long): String =
         if (epochMs <= 0L) "Sin fecha" else dateShortFmt.format(Date(epochMs))
+
+    @Synchronized
     fun formatDateWithDay(epochMs: Long): String =
         if (epochMs <= 0L) "Sin fecha" else dateWithDayFmt.format(Date(epochMs))
-            .replaceFirstChar { it.titlecase(Locale("es", "VE")) }
+            .replaceFirstChar { it.titlecase(veLocale) }
+
+    @Synchronized
     fun formatDateTime(epochMs: Long): String =
         if (epochMs <= 0L) "Sin registro" else dateTimeFmt.format(Date(epochMs))
 }
@@ -84,15 +106,16 @@ object MediaUtils {
         return try {
             val input = context.contentResolver.openInputStream(uri) ?: return null
             val original = input.use { BitmapFactory.decodeStream(it) } ?: return null
-            val scaled = scaleBitmap(original, maxDimension = 1024)
-            var quality = 78
-            var bytes: ByteArray
-            do {
-                val out = ByteArrayOutputStream()
-                scaled.compress(Bitmap.CompressFormat.JPEG, quality, out)
-                bytes = out.toByteArray()
-                quality -= 10
-            } while (bytes.size > 240_000 && quality >= 30)
+            var scaled = scaleBitmap(original, maxDimension = 1024)
+            var bytes = compressJpegWithinLimit(scaled, targetMaxBytes = 240_000, minQuality = 35)
+            if (bytes.size > 270_000) {
+                scaled = scaleBitmap(original, maxDimension = 720)
+                bytes = compressJpegWithinLimit(scaled, targetMaxBytes = 240_000, minQuality = 30)
+            }
+            if (bytes.size > 270_000) {
+                scaled = scaleBitmap(original, maxDimension = 540)
+                bytes = compressJpegWithinLimit(scaled, targetMaxBytes = 240_000, minQuality = 25)
+            }
 
             val base64 = Base64.encodeToString(bytes, Base64.NO_WRAP)
             scaled to base64
@@ -100,6 +123,18 @@ object MediaUtils {
             Log.e("MediaUtils", "Failed to decode/compress receipt", e)
             null
         }
+    }
+
+    private fun compressJpegWithinLimit(bitmap: Bitmap, targetMaxBytes: Int, minQuality: Int): ByteArray {
+        var quality = 80
+        var bytes: ByteArray
+        do {
+            val out = ByteArrayOutputStream()
+            bitmap.compress(Bitmap.CompressFormat.JPEG, quality, out)
+            bytes = out.toByteArray()
+            quality -= 10
+        } while (bytes.size > targetMaxBytes && quality >= minQuality)
+        return bytes
     }
 
     fun decodeBase64Bitmap(base64: String): Bitmap? {
@@ -134,7 +169,9 @@ object ContractPdfHelper {
         return try {
             val contractsDir = File(context.cacheDir, "contracts").apply { mkdirs() }
             val pdfFile = File(contractsDir, "$contractNumber.pdf")
-            writeContractPdf(pdfFile, contractNumber, contractText)
+            FileOutputStream(pdfFile).use { out ->
+                writeContractPdf(out, contractNumber, contractText)
+            }
 
             val uri = FileProvider.getUriForFile(
                 context,
@@ -148,7 +185,7 @@ object ContractPdfHelper {
                 putExtra(Intent.EXTRA_SUBJECT, "Contrato ApexGold CREDIGOLD #$contractNumber")
                 putExtra(
                     Intent.EXTRA_TEXT,
-                    "Hola $borrowerName,\n\nAdjunto encontrarás tu contrato digital oficial de financiamiento ApexGold / CREDIGOLD ($contractNumber).\n\nDetalle resumido:\n$contractText"
+                    "Hola $borrowerName,\n\nAdjunto encontrarás tu contrato digital oficial completo de financiamiento ApexGold / CREDIGOLD ($contractNumber).\n\n$contractText"
                 )
                 putExtra(Intent.EXTRA_STREAM, uri)
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
@@ -164,11 +201,28 @@ object ContractPdfHelper {
         }
     }
 
-    private fun writeContractPdf(file: File, contractNumber: String, contractText: String) {
+    fun writeContractPdfToUri(
+        context: Context,
+        uri: Uri,
+        contractNumber: String,
+        contractText: String
+    ): Boolean {
+        return try {
+            context.contentResolver.openOutputStream(uri)?.use { out ->
+                writeContractPdf(out, contractNumber, contractText)
+            } != null
+        } catch (e: Exception) {
+            Log.e("ContractPdfHelper", "Failed saving contract PDF to Uri", e)
+            false
+        }
+    }
+
+    private fun writeContractPdf(outputStream: OutputStream, contractNumber: String, contractText: String) {
         val doc = PdfDocument()
         val pageWidth = 595
         val pageHeight = 842
         val margin = 40f
+        val footerLimit = pageHeight - 54f
 
         val headerPaint = Paint().apply {
             color = Color.parseColor("#0B172D")
@@ -183,9 +237,18 @@ object ContractPdfHelper {
             color = Color.WHITE
             textSize = 11f
         }
+        val sectionPaint = Paint().apply {
+            color = Color.parseColor("#0B172D")
+            textSize = 11f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        }
         val bodyPaint = Paint().apply {
             color = Color.parseColor("#1E293B")
             textSize = 10.5f
+        }
+        val footerPaint = Paint().apply {
+            color = Color.parseColor("#64748B")
+            textSize = 9f
         }
 
         var pageNumber = 1
@@ -196,25 +259,44 @@ object ContractPdfHelper {
         canvas.drawText("APEXGOLD • CREDIGOLD", margin, 34f, titlePaint)
         canvas.drawText("Contrato Digital N° $contractNumber", margin, 54f, subPaint)
 
+        fun drawFooter(c: Canvas, num: Int) {
+            c.drawText(
+                "ApexGold • CREDIGOLD — Contrato $contractNumber — Página $num",
+                margin,
+                pageHeight - 24f,
+                footerPaint
+            )
+        }
+
         var y = 104f
         val maxWidth = pageWidth - margin * 2
         val rawLines = contractText.lines()
         for (rawLine in rawLines) {
-            val wrapped = wrapLine(rawLine, bodyPaint, maxWidth)
+            val trimmed = rawLine.trimStart()
+            val isHeading = trimmed.matches(Regex("^\\d+\\.\\s+.*")) ||
+                trimmed.startsWith("CONTRATO ") ||
+                trimmed.startsWith("APEXGOLD")
+            val activePaint = if (isHeading) sectionPaint else bodyPaint
+            val lineStep = if (rawLine.isBlank()) 10f else if (isHeading) 17f else 15f
+            val wrapped = wrapLine(rawLine, activePaint, maxWidth)
             for (line in wrapped) {
-                if (y > pageHeight - 48f) {
+                if (y > footerLimit) {
+                    drawFooter(canvas, pageNumber)
                     doc.finishPage(page)
                     pageNumber++
                     page = doc.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNumber).create())
                     canvas = page.canvas
                     y = 50f
                 }
-                canvas.drawText(line, margin, y, bodyPaint)
-                y += 15f
+                if (line.isNotEmpty()) {
+                    canvas.drawText(line, margin, y, activePaint)
+                }
+                y += lineStep
             }
         }
+        drawFooter(canvas, pageNumber)
         doc.finishPage(page)
-        FileOutputStream(file).use { doc.writeTo(it) }
+        doc.writeTo(outputStream)
         doc.close()
     }
 
@@ -224,6 +306,24 @@ object ContractPdfHelper {
         val lines = mutableListOf<String>()
         var current = StringBuilder()
         for (word in words) {
+            if (paint.measureText(word) > maxWidth) {
+                if (current.isNotEmpty()) {
+                    lines.add(current.toString())
+                    current = StringBuilder()
+                }
+                var chunk = StringBuilder()
+                for (ch in word) {
+                    val candidate = chunk.toString() + ch
+                    if (paint.measureText(candidate) <= maxWidth) {
+                        chunk.append(ch)
+                    } else {
+                        if (chunk.isNotEmpty()) lines.add(chunk.toString())
+                        chunk = StringBuilder(ch.toString())
+                    }
+                }
+                if (chunk.isNotEmpty()) current = chunk
+                continue
+            }
             val test = if (current.isEmpty()) word else "$current $word"
             if (paint.measureText(test) <= maxWidth) {
                 if (current.isNotEmpty()) current.append(' ')

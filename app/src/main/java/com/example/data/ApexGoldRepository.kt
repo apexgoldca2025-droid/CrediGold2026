@@ -326,16 +326,12 @@ class ApexGoldRepository(
             val pinHash = SecurityUtils.hashPin(pin, salt)
             val nowMs = System.currentTimeMillis()
             val contractNumber = LoanCalculator.generateContractNumber(nowMs)
-            val contractText = LoanCalculator.buildDigitalContract(
+            val contractText = LoanCalculator.buildPendingContractNotice(
                 contractNumber = contractNumber,
                 borrowerName = fullName.trim(),
                 borrowerCedula = cedula.trim().uppercase(),
-                borrowerEmail = email.trim().lowercase(),
-                borrowerPhone = phone.trim(),
-                borrowerAddress = address.trim(),
-                quote = quote,
-                config = config,
-                startEpochMs = nowMs
+                principalBs = quote.principalBs,
+                config = config
             )
 
             val loanRef = db.collection("loans").document()
@@ -372,7 +368,7 @@ class ApexGoldRepository(
                 )
             )
 
-            val nextDue = quote.scheduleDatesMs.firstOrNull() ?: (nowMs + 7 * 86_400_000L)
+            val nextDue = 0L
             batch.set(
                 loanRef,
                 mapOf(
@@ -403,7 +399,7 @@ class ApexGoldRepository(
                     "disbursementNotified" to false,
                     "contractNumber" to contractNumber,
                     "contractText" to contractText,
-                    "contractEmailSentAtMs" to nowMs,
+                    "contractEmailSentAtMs" to 0L,
                     "createdAt" to FieldValue.serverTimestamp(),
                     "updatedAt" to FieldValue.serverTimestamp()
                 )
@@ -462,7 +458,7 @@ class ApexGoldRepository(
                     disbursementNotified = false,
                     contractNumber = contractNumber,
                     contractText = contractText,
-                    contractEmailSentAtMs = nowMs
+                    contractEmailSentAtMs = 0L
                 )
             )
         } catch (e: CancellationException) {
@@ -498,21 +494,17 @@ class ApexGoldRepository(
             }
             val nowMs = System.currentTimeMillis()
             val contractNumber = LoanCalculator.generateContractNumber(nowMs)
-            val contractText = LoanCalculator.buildDigitalContract(
+            val contractText = LoanCalculator.buildPendingContractNotice(
                 contractNumber = contractNumber,
                 borrowerName = profile.fullName,
                 borrowerCedula = profile.cedula,
-                borrowerEmail = profile.email,
-                borrowerPhone = profile.phone,
-                borrowerAddress = profile.address,
-                quote = quote,
-                config = config,
-                startEpochMs = nowMs
+                principalBs = quote.principalBs,
+                config = config
             )
 
             val loanRef = db.collection("loans").document()
             val loanId = loanRef.id
-            val nextDue = quote.scheduleDatesMs.firstOrNull() ?: (nowMs + 7 * 86_400_000L)
+            val nextDue = 0L
 
             val batch = db.batch()
             batch.set(
@@ -545,7 +537,7 @@ class ApexGoldRepository(
                     "disbursementNotified" to false,
                     "contractNumber" to contractNumber,
                     "contractText" to contractText,
-                    "contractEmailSentAtMs" to nowMs,
+                    "contractEmailSentAtMs" to 0L,
                     "createdAt" to FieldValue.serverTimestamp(),
                     "updatedAt" to FieldValue.serverTimestamp()
                 )
@@ -603,7 +595,7 @@ class ApexGoldRepository(
                     disbursementNotified = false,
                     contractNumber = contractNumber,
                     contractText = contractText,
-                    contractEmailSentAtMs = nowMs
+                    contractEmailSentAtMs = 0L
                 )
             )
         } catch (e: CancellationException) {
@@ -653,6 +645,9 @@ class ApexGoldRepository(
             return Result.failure(e)
         }
         return try {
+            if (installment.status == InstallmentStatus.PAID.name) {
+                return Result.failure(IllegalStateException("Esta cuota ya se encuentra pagada."))
+            }
             val autoApproved = aiValidationStatus == AiValidationStatus.AUTO_APPROVED
             val paymentRef = db.collection("payments").document()
             val paymentId = paymentRef.id
@@ -701,24 +696,22 @@ class ApexGoldRepository(
                 )
 
                 val newPaidAmount = LoanCalculator.round2(loan.paidAmountBs + creditedAmount)
-                val newRemaining = LoanCalculator.round2((loan.totalPayableBs + loan.moraAccruedBs - newPaidAmount).coerceAtLeast(0.0))
+                val rawRemaining = LoanCalculator.round2((loan.totalPayableBs + loan.moraAccruedBs - newPaidAmount).coerceAtLeast(0.0))
                 val newPaidCount = (loan.paidInstallments + 1L).coerceAtMost(loan.installmentCount)
                 val nextPending = allInstallments
                     .filter { it.id != installment.id && it.status != InstallmentStatus.PAID.name }
                     .minByOrNull { it.installmentNumber }
-                val newStatus = if (newRemaining <= 0.05 || newPaidCount >= loan.installmentCount) {
-                    LoanStatus.PAID.name
-                } else {
-                    LoanStatus.ACTIVE.name
-                }
+                val isFullyPaid = rawRemaining <= 0.05 || newPaidCount >= loan.installmentCount
+                val newStatus = if (isFullyPaid) LoanStatus.PAID.name else LoanStatus.ACTIVE.name
+                val finalRemaining = if (isFullyPaid) 0.0 else rawRemaining
 
                 batch.update(
                     db.collection("loans").document(loan.id),
                     mapOf(
                         "paidAmountBs" to newPaidAmount,
-                        "remainingBalanceBs" to newRemaining,
+                        "remainingBalanceBs" to finalRemaining,
                         "paidInstallments" to newPaidCount,
-                        "nextDueDateEpochMs" to (nextPending?.dueDateEpochMs ?: 0L),
+                        "nextDueDateEpochMs" to if (isFullyPaid) 0L else (nextPending?.dueDateEpochMs ?: 0L),
                         "status" to newStatus,
                         "updatedAt" to FieldValue.serverTimestamp()
                     )
@@ -780,10 +773,20 @@ class ApexGoldRepository(
                 DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
             ).sortedBy { it.installmentNumber }
 
+            val config = try {
+                db.collection("config").document("lending_settings").get().await()
+                    .toObject(LendingConfig::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+                    ?: LendingConfig()
+            } catch (_: Exception) {
+                LendingConfig()
+            }
+
             val batch = db.batch()
             var firstDueMs = nowMs + freq.daysPerStep * 86_400_000L
+            val approvedDatesMs = mutableListOf<Long>()
             installments.forEach { inst ->
                 val newDue = nowMs + inst.installmentNumber * freq.daysPerStep * 86_400_000L
+                approvedDatesMs.add(newDue)
                 if (inst.installmentNumber == 1L) {
                     firstDueMs = newDue
                 }
@@ -797,6 +800,39 @@ class ApexGoldRepository(
                 )
             }
 
+            val borrowerAddress = try {
+                db.collection("users").document(loan.userId).get().await()
+                    .getString("address").orEmpty()
+            } catch (_: Exception) {
+                ""
+            }
+
+            val approvedQuote = LoanQuote(
+                principalBs = loan.principalBs,
+                installmentCount = loan.installmentCount.toInt(),
+                frequency = freq,
+                weeklyCommissionPercent = loan.weeklyCommissionPercent,
+                chargePercent = loan.chargePercent,
+                profitBs = loan.profitBs,
+                totalPayableBs = loan.totalPayableBs,
+                installmentAmountBs = loan.installmentAmountBs,
+                moraDailyPercent = loan.moraDailyPercent,
+                lateFeePercent = loan.lateFeePercent,
+                graceDays = config.graceDays,
+                scheduleDatesMs = approvedDatesMs
+            )
+            val fullContractText = LoanCalculator.buildDigitalContract(
+                contractNumber = loan.contractNumber,
+                borrowerName = loan.borrowerName,
+                borrowerCedula = loan.borrowerCedula,
+                borrowerEmail = loan.borrowerEmail,
+                borrowerPhone = loan.borrowerPhone,
+                borrowerAddress = borrowerAddress,
+                quote = approvedQuote,
+                config = config,
+                startEpochMs = nowMs
+            )
+
             batch.update(
                 db.collection("loans").document(loan.id),
                 mapOf(
@@ -806,6 +842,8 @@ class ApexGoldRepository(
                     "disbursedAtEpochMs" to nowMs,
                     "disbursementRef" to reference.trim().take(60),
                     "disbursementNotified" to false,
+                    "contractText" to fullContractText,
+                    "contractEmailSentAtMs" to nowMs,
                     "updatedAt" to FieldValue.serverTimestamp()
                 )
             )
@@ -953,16 +991,17 @@ class ApexGoldRepository(
             val totalPaid = LoanCalculator.round2(updatedInstallments.sumOf { it.paidAmountBs })
             val paidCount = updatedInstallments.count { it.status == InstallmentStatus.PAID.name }.toLong()
             val totalDueWithMora = LoanCalculator.round2(loan.totalPayableBs + totalMora)
-            val newRemaining = LoanCalculator.round2((totalDueWithMora - totalPaid).coerceAtLeast(0.0))
+            val rawRemaining = LoanCalculator.round2((totalDueWithMora - totalPaid).coerceAtLeast(0.0))
             val nextPending = updatedInstallments
                 .filter { it.status != InstallmentStatus.PAID.name }
                 .minByOrNull { it.installmentNumber }
             val loanStatus = when {
                 loan.status == LoanStatus.CANCELLED.name -> LoanStatus.CANCELLED.name
-                newRemaining <= 0.05 || paidCount >= loan.installmentCount -> LoanStatus.PAID.name
+                rawRemaining <= 0.05 || paidCount >= loan.installmentCount -> LoanStatus.PAID.name
                 updatedInstallments.any { it.status == InstallmentStatus.OVERDUE.name } -> LoanStatus.OVERDUE.name
                 else -> LoanStatus.ACTIVE.name
             }
+            val newRemaining = if (loanStatus == LoanStatus.PAID.name) 0.0 else rawRemaining
 
             val batch = db.batch()
             batch.update(
@@ -1022,7 +1061,7 @@ class ApexGoldRepository(
             val nowMs = System.currentTimeMillis()
             val targetStatus = if (approve) InstallmentStatus.PAID else InstallmentStatus.PENDING
             val credited = if (approve) {
-                if (payment.reportedAmountBs > 0.0) payment.reportedAmountBs else targetInst.amountBs
+                if (payment.reportedAmountBs > 0.0) payment.reportedAmountBs else (targetInst.amountBs + targetInst.lateFeeBs)
             } else 0.0
 
             val updatedInstallments = allInstallments.map {
@@ -1038,15 +1077,13 @@ class ApexGoldRepository(
             val totalPaid = LoanCalculator.round2(updatedInstallments.sumOf { it.paidAmountBs })
             val totalMora = LoanCalculator.round2(updatedInstallments.sumOf { it.lateFeeBs })
             val paidCount = updatedInstallments.count { it.status == InstallmentStatus.PAID.name }.toLong()
-            val newRemaining = LoanCalculator.round2((loan.totalPayableBs + totalMora - totalPaid).coerceAtLeast(0.0))
+            val rawRemaining = LoanCalculator.round2((loan.totalPayableBs + totalMora - totalPaid).coerceAtLeast(0.0))
             val nextPending = updatedInstallments
                 .filter { it.status != InstallmentStatus.PAID.name }
                 .minByOrNull { it.installmentNumber }
-            val newLoanStatus = if (newRemaining <= 0.05 || paidCount >= loan.installmentCount) {
-                LoanStatus.PAID.name
-            } else {
-                LoanStatus.ACTIVE.name
-            }
+            val isFullyPaid = rawRemaining <= 0.05 || paidCount >= loan.installmentCount
+            val newLoanStatus = if (isFullyPaid) LoanStatus.PAID.name else LoanStatus.ACTIVE.name
+            val newRemaining = if (isFullyPaid) 0.0 else rawRemaining
 
             val batch = db.batch()
             batch.update(

@@ -24,6 +24,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -189,19 +190,23 @@ class ApexGoldViewModel(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
 
     private val _adminSelectedLoanId = MutableStateFlow<String?>(null)
-    val adminSelectedLoanInstallments: StateFlow<List<Installment>> = _adminSelectedLoanId
-        .flatMapLatest { loanId ->
-            if (loanId.isNullOrBlank() || !_isAdminPanelActive.value || !isAdminVerified) {
-                flowOf(emptyList())
-            } else {
-                repository.observeInstallments(loanId, currentUserId, asAdmin = true)
-                    .catch { e ->
-                        if (unwrapFirestoreError(e) == null && e is CancellationException) throw e
-                        emit(emptyList())
-                    }
-            }
+    val adminSelectedLoanInstallments: StateFlow<List<Installment>> = combine(
+        _adminSelectedLoanId,
+        _isAdminPanelActive,
+        isAdminFlow
+    ) { loanId, panelActive, verified ->
+        Triple(loanId, panelActive, verified)
+    }.flatMapLatest { (loanId, panelActive, verified) ->
+        if (loanId.isNullOrBlank() || !panelActive || !verified) {
+            flowOf(emptyList())
+        } else {
+            repository.observeInstallments(loanId, currentUserId, asAdmin = true)
+                .catch { e ->
+                    if (unwrapFirestoreError(e) == null && e is CancellationException) throw e
+                    emit(emptyList())
+                }
         }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
 
     // Action states
     private val _isSubmitting = MutableStateFlow(false)

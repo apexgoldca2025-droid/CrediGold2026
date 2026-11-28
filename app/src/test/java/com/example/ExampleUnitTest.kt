@@ -98,4 +98,20 @@ class ExampleUnitTest {
         assertTrue(listOf(paidLoan, cancelledLoan).canRequestNewLoan())
         assertFalse(listOf(paidLoan, activeLoan).canRequestNewLoan())
     }
+
+    @Test
+    fun `currency formatting omits trailing 00 decimals on whole amounts`() {
+        val zeroFormatted = com.example.util.FormatUtils.formatBs(0.0)
+        val wholeFormatted = com.example.util.FormatUtils.formatBs(5000.0)
+        val contractWhole = LoanCalculator.formatBsClean(10000.0)
+        val centsFormatted = com.example.util.FormatUtils.formatBs(1150.5)
+
+        assertFalse(zeroFormatted.endsWith(",00"))
+        assertFalse(zeroFormatted.endsWith(".00"))
+        assertFalse(wholeFormatted.endsWith(",00"))
+        assertFalse(wholeFormatted.endsWith(".00"))
+        assertFalse(contractWhole.endsWith(",00"))
+        assertFalse(contractWhole.endsWith(".00"))
+        assertTrue(centsFormatted.contains("50"))
+    }
 }

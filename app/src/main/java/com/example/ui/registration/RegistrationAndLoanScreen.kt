@@ -49,6 +49,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -59,6 +60,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -72,7 +74,10 @@ import com.example.model.LoanCalculator
 import com.example.model.LoanFrequency
 import com.example.model.LoanQuote
 import com.example.ui.auth.AdminLockIconButton
+import com.example.ui.auth.ApexBlueBackground
 import com.example.ui.auth.DeveloperFooter
+import com.example.ui.theme.ApexGoldBright
+import com.example.ui.theme.ApexObsidian
 import com.example.util.FormatUtils
 import kotlin.math.roundToInt
 
@@ -133,62 +138,73 @@ fun OnboardingRegistrationScreen(
         )
     }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = {
-                    Column {
-                        Text(
-                            text = "${config.companyName} • ${config.brandDisplayName}",
-                            style = MaterialTheme.typography.titleLarge
-                        )
-                        Text(
-                            text = when (step) {
-                                0 -> "Paso 1 de 3: Términos y Condiciones"
-                                1 -> "Paso 2 de 3: Registro único y clave"
-                                else -> "Paso 3 de 3: Monto en Bolívares"
-                            },
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                },
-                navigationIcon = {
-                    if (step > 0) {
-                        IconButton(onClick = { step -= 1 }) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                                contentDescription = "Volver"
+    ApexBlueBackground {
+        Scaffold(
+            containerColor = Color.Transparent,
+            topBar = {
+                TopAppBar(
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = ApexObsidian.copy(alpha = 0.85f),
+                        titleContentColor = Color.White,
+                        navigationIconContentColor = Color.White,
+                        actionIconContentColor = ApexGoldBright
+                    ),
+                    title = {
+                        Column {
+                            Text(
+                                text = "${config.companyName} • ${config.brandDisplayName}",
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = Color.White
+                            )
+                            Text(
+                                text = when (step) {
+                                    0 -> "Paso 1 de 3: Términos y Condiciones"
+                                    1 -> "Paso 2 de 3: Registro único y clave"
+                                    else -> "Paso 3 de 3: Monto en Bolívares"
+                                },
+                                style = MaterialTheme.typography.labelMedium,
+                                color = Color(0xFFCBD5E1)
                             )
                         }
+                    },
+                    navigationIcon = {
+                        if (step > 0) {
+                            IconButton(onClick = { step -= 1 }) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                                    contentDescription = "Volver"
+                                )
+                            }
+                        }
+                    },
+                    actions = {
+                        AdminLockIconButton(
+                            pendingCount = pendingAdminCount,
+                            tint = ApexGoldBright,
+                            onClick = onOpenAdminLock
+                        )
                     }
-                },
-                actions = {
-                    AdminLockIconButton(
-                        pendingCount = pendingAdminCount,
-                        onClick = onOpenAdminLock
-                    )
+                )
+            },
+            bottomBar = {
+                Surface(
+                    color = ApexObsidian.copy(alpha = 0.92f),
+                    modifier = Modifier.navigationBarsPadding()
+                ) {
+                    DeveloperFooter(lightOnDark = true)
                 }
-            )
-        },
-        bottomBar = {
-            Surface(
-                tonalElevation = 2.dp,
-                modifier = Modifier.navigationBarsPadding()
-            ) {
-                DeveloperFooter()
             }
-        }
-    ) { innerPadding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 12.dp)
-                .widthIn(max = 600.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
+        ) { innerPadding ->
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 20.dp, vertical = 12.dp)
+                    .widthIn(max = 600.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
             if (!errorMessage.isNullOrBlank() || !localError.isNullOrBlank()) {
                 Surface(
                     color = MaterialTheme.colorScheme.errorContainer,
@@ -265,7 +281,7 @@ fun OnboardingRegistrationScreen(
                         onFrequencyChange = { frequency = it },
                         quote = quote,
                         isSubmitting = isSubmitting,
-                        submitLabel = "Completar registro y enviar contrato",
+                        submitLabel = "Completar registro y solicitar crédito",
                         onSubmit = {
                             onSubmitRegistration(
                                 fullName,
@@ -283,6 +299,7 @@ fun OnboardingRegistrationScreen(
                 }
             }
         }
+    }
     }
 }
 

@@ -284,6 +284,38 @@ object LoanCalculator {
         return "AG-${sdf.format(Date(nowMs))}-$suffix"
     }
 
+    fun formatBsClean(amount: Double): String {
+        val veLocale = Locale("es", "VE")
+        val rounded = kotlin.math.round(amount * 100.0) / 100.0
+        val whole = kotlin.math.round(rounded)
+        val hasCents = kotlin.math.abs(rounded - whole) >= 0.005
+        val fmt = NumberFormat.getNumberInstance(veLocale).apply {
+            minimumFractionDigits = if (hasCents) 2 else 0
+            maximumFractionDigits = if (hasCents) 2 else 0
+        }
+        return "Bs. ${if (hasCents) fmt.format(rounded) else fmt.format(whole.toLong())}"
+    }
+
+    fun buildPendingContractNotice(
+        contractNumber: String,
+        borrowerName: String,
+        borrowerCedula: String,
+        principalBs: Double,
+        config: LendingConfig
+    ): String {
+        return buildString {
+            appendLine("CONTRATO PENDIENTE DE VALIDACIÓN Y APROBACIÓN")
+            appendLine("${config.companyName.uppercase()} • ${config.brandDisplayName.uppercase()}")
+            appendLine("N° de Referencia: $contractNumber")
+            appendLine("----------------------------------------")
+            appendLine("Solicitante: $borrowerName ($borrowerCedula)")
+            appendLine("Monto solicitado: ${formatBsClean(principalBs)}")
+            appendLine()
+            appendLine("Tu solicitud está en espera de validación y confirmación de desembolso por el administrador.")
+            appendLine("Este contrato y las fechas de cobro se emitirán únicamente cuando el administrador apruebe y valide tu crédito.")
+        }
+    }
+
     fun buildDigitalContract(
         contractNumber: String,
         borrowerName: String,
@@ -296,10 +328,6 @@ object LoanCalculator {
         startEpochMs: Long = System.currentTimeMillis()
     ): String {
         val dateFmt = SimpleDateFormat("dd/MM/yyyy", Locale("es", "VE"))
-        val bsFmt = NumberFormat.getNumberInstance(Locale("es", "VE")).apply {
-            minimumFractionDigits = 2
-            maximumFractionDigits = 2
-        }
         val sb = StringBuilder()
         sb.appendLine("CONTRATO DIGITAL DE FINANCIAMIENTO")
         sb.appendLine("${config.companyName.uppercase()} • ${config.brandDisplayName.uppercase()}")
@@ -308,7 +336,7 @@ object LoanCalculator {
         sb.appendLine("----------------------------------------")
         sb.appendLine("1. PARTES CONTRATANTES")
         sb.appendLine("ACREEDOR: ${config.companyName} (${config.brandDisplayName}), correo ${config.adminContactEmail}.")
-        sb.appendLine("DEUDOR(A): $borrowerName")
+        sb.appendLine("DEUDOR: $borrowerName")
         sb.appendLine("Cédula de Identidad: $borrowerCedula")
         sb.appendLine("Correo electrónico: $borrowerEmail")
         sb.appendLine("Teléfono: $borrowerPhone")
@@ -317,12 +345,12 @@ object LoanCalculator {
         }
         sb.appendLine()
         sb.appendLine("2. CONDICIONES DEL FINANCIAMIENTO EN BOLÍVARES")
-        sb.appendLine("• Capital otorgado: Bs. ${bsFmt.format(quote.principalBs)}")
+        sb.appendLine("• Capital otorgado: ${formatBsClean(quote.principalBs)}")
         sb.appendLine("• Comisión semanal base: ${quote.weeklyCommissionPercent}%")
         sb.appendLine("• Plan seleccionado: ${quote.installmentCount} cuotas (${quote.frequency.labelEs})")
         sb.appendLine("• Porcentaje de servicio por plan (${quote.installmentCount} cuotas): ${quote.chargePercent}%")
-        sb.appendLine("• Total a pagar: Bs. ${bsFmt.format(quote.totalPayableBs)}")
-        sb.appendLine("• Valor por cuota: Bs. ${bsFmt.format(quote.installmentAmountBs)}")
+        sb.appendLine("• Total a pagar: ${formatBsClean(quote.totalPayableBs)}")
+        sb.appendLine("• Valor por cuota: ${formatBsClean(quote.installmentAmountBs)}")
         sb.appendLine()
         sb.appendLine("3. MORA Y RECARGO POR ATRASO")
         sb.appendLine("• Días de gracia: ${quote.graceDays} días continuos")
@@ -331,7 +359,7 @@ object LoanCalculator {
         sb.appendLine()
         sb.appendLine("4. CRONOGRAMA DE FECHAS DE PAGO")
         quote.scheduleDatesMs.forEachIndexed { idx, dueMs ->
-            sb.appendLine("• Cuota ${idx + 1}/${quote.installmentCount}: ${dateFmt.format(Date(dueMs))} — Bs. ${bsFmt.format(quote.installmentAmountBs)}")
+            sb.appendLine("• Cuota ${idx + 1}/${quote.installmentCount}: ${dateFmt.format(Date(dueMs))} — ${formatBsClean(quote.installmentAmountBs)}")
         }
         sb.appendLine()
         sb.appendLine("5. MÉTODO DE PAGO AUTORIZADO")

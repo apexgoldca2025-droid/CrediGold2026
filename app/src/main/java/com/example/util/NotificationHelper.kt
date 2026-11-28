@@ -83,7 +83,8 @@ object NotificationHelper {
 
         val amountFormatted = FormatUtils.formatBs(loan.principalBs)
         val title = "Nueva solicitud de crédito • $amountFormatted"
-        val body = "${loan.borrowerName} (${loan.borrowerCedula}) solicitó $amountFormatted en ${loan.installmentCount} cuota(s). Verifica y confirma el desembolso."
+        val cuotaWord = if (loan.installmentCount == 1L) "cuota" else "cuotas"
+        val body = "${loan.borrowerName} (${loan.borrowerCedula}) solicitó $amountFormatted en ${loan.installmentCount} $cuotaWord. Verifica y confirma el desembolso."
 
         postNotification(
             context = context,

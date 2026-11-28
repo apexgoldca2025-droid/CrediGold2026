@@ -71,10 +71,10 @@ val ApexShapes = Shapes(
 
 @Composable
 fun ApexGoldTheme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
+    darkTheme: Boolean = true,
     content: @Composable () -> Unit
 ) {
-    val colorScheme = if (darkTheme) ApexDarkColorScheme else ApexLightColorScheme
+    val colorScheme = ApexDarkColorScheme
     MaterialTheme(
         colorScheme = colorScheme,
         typography = ApexTypography,

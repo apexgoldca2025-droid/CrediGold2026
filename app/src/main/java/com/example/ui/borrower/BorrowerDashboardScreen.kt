@@ -46,6 +46,7 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.CloudDone
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Description
+import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Email
 import androidx.compose.material.icons.rounded.Fingerprint
 import androidx.compose.material.icons.rounded.HourglassTop
@@ -83,6 +84,8 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -104,6 +107,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.model.AdminPaymentStatus
 import com.example.model.BorrowerProfile
@@ -118,6 +122,7 @@ import com.example.model.LoanStatus
 import com.example.model.PaymentProof
 import com.example.model.activeBlockingLoan
 import com.example.ui.auth.AdminLockIconButton
+import com.example.ui.auth.ApexBlueBackground
 import com.example.ui.auth.DeveloperFooter
 import com.example.ui.registration.LoanSimulatorStep
 import com.example.ui.theme.ApexAmber
@@ -161,12 +166,31 @@ fun BorrowerDashboardScreen(
     val context = LocalContext.current
     var selectedTab by remember { mutableIntStateOf(0) }
     var contractLoan by remember { mutableStateOf<Loan?>(null) }
+    var pdfExportLoan by remember { mutableStateOf<Loan?>(null) }
     var paymentTarget by remember { mutableStateOf<Pair<Loan, Installment>?>(null) }
 
-    val blockingLoan = remember(loans) { loans.activeBlockingLoan() }
-    val activeLoan = remember(loans, selectedLoanId, blockingLoan) {
-        loans.firstOrNull { it.id == selectedLoanId } ?: blockingLoan ?: loans.firstOrNull()
+    val savePdfLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/pdf")
+    ) { uri ->
+        val exportLoan = pdfExportLoan
+        pdfExportLoan = null
+        if (uri != null && exportLoan != null) {
+            val ok = ContractPdfHelper.writeContractPdfToUri(
+                context = context,
+                uri = uri,
+                contractNumber = exportLoan.contractNumber,
+                contractText = exportLoan.contractText
+            )
+            Toast.makeText(
+                context,
+                if (ok) "Contrato PDF completo guardado." else "No se pudo guardar el PDF.",
+                Toast.LENGTH_SHORT
+            ).show()
+        }
     }
+
+    val blockingLoan = remember(loans) { loans.activeBlockingLoan() }
+    val activeLoan = blockingLoan
 
     val unnotifiedDisbursedLoan = remember(loans) {
         loans.firstOrNull {
@@ -186,81 +210,106 @@ fun BorrowerDashboardScreen(
         BackHandler { selectedTab = 0 }
     }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = {
-                    Column {
-                        Text(
-                            text = "${config.companyName} • ${config.brandDisplayName}",
-                            style = MaterialTheme.typography.titleLarge
-                        )
-                        Text(
-                            text = "Hola, ${profile.fullName.substringBefore(" ")}",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+    ApexBlueBackground {
+        Scaffold(
+            containerColor = Color.Transparent,
+            topBar = {
+                TopAppBar(
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = ApexObsidian.copy(alpha = 0.85f),
+                        titleContentColor = Color.White,
+                        actionIconContentColor = ApexGoldBright
+                    ),
+                    title = {
+                        Column {
+                            Text(
+                                text = "${config.companyName} • ${config.brandDisplayName}",
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 21.sp,
+                                color = Color.White
+                            )
+                            Text(
+                                text = "Hola, ${profile.fullName.substringBefore(" ")}",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = Color(0xFFCBD5E1)
+                            )
+                        }
+                    },
+                    actions = {
+                        AdminLockIconButton(
+                            pendingCount = pendingAdminCount,
+                            tint = ApexGoldBright,
+                            onClick = onOpenAdminLock
                         )
                     }
-                },
-                actions = {
-                    AdminLockIconButton(
-                        pendingCount = pendingAdminCount,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        onClick = onOpenAdminLock
-                    )
-                }
-            )
-        },
-        bottomBar = {
-            Surface(
-                color = NavigationBarDefaults.containerColor,
-                tonalElevation = 3.dp,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .navigationBarsPadding()
+                )
+            },
+            bottomBar = {
+                Surface(
+                    color = Color(0xFF0E1D38),
+                    tonalElevation = 0.dp,
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    NavigationBar(windowInsets = WindowInsets(0, 0, 0, 0)) {
-                        NavigationBarItem(
-                            selected = selectedTab == 0,
-                            onClick = { selectedTab = 0 },
-                            icon = { Icon(Icons.Rounded.AccountBalanceWallet, contentDescription = null) },
-                            label = { Text("Mi Crédito") },
-                            modifier = Modifier.testTag("tab_credit")
-                        )
-                        NavigationBarItem(
-                            selected = selectedTab == 1,
-                            onClick = { selectedTab = 1 },
-                            icon = { Icon(Icons.Rounded.AddCircle, contentDescription = null) },
-                            label = { Text("Solicitar") },
-                            modifier = Modifier.testTag("tab_request")
-                        )
-                        NavigationBarItem(
-                            selected = selectedTab == 2,
-                            onClick = { selectedTab = 2 },
-                            icon = { Icon(Icons.Rounded.Person, contentDescription = null) },
-                            label = { Text("Perfil") },
-                            modifier = Modifier.testTag("tab_profile")
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .navigationBarsPadding()
+                    ) {
+                        NavigationBar(
+                            containerColor = Color(0xFF0E1D38),
+                            contentColor = Color.White,
+                            windowInsets = WindowInsets(0, 0, 0, 0)
+                        ) {
+                            val navColors = NavigationBarItemDefaults.colors(
+                                selectedIconColor = ApexObsidian,
+                                selectedTextColor = ApexGoldBright,
+                                indicatorColor = ApexGoldBright,
+                                unselectedIconColor = Color(0xFF94A3B8),
+                                unselectedTextColor = Color(0xFF94A3B8)
+                            )
+                            NavigationBarItem(
+                                selected = selectedTab == 0,
+                                onClick = { selectedTab = 0 },
+                                icon = { Icon(Icons.Rounded.AccountBalanceWallet, contentDescription = null) },
+                                label = { Text("Mi Crédito") },
+                                colors = navColors,
+                                modifier = Modifier.testTag("tab_credit")
+                            )
+                            NavigationBarItem(
+                                selected = selectedTab == 1,
+                                onClick = { selectedTab = 1 },
+                                icon = { Icon(Icons.Rounded.AddCircle, contentDescription = null) },
+                                label = { Text("Solicitar") },
+                                colors = navColors,
+                                modifier = Modifier.testTag("tab_request")
+                            )
+                            NavigationBarItem(
+                                selected = selectedTab == 2,
+                                onClick = { selectedTab = 2 },
+                                icon = { Icon(Icons.Rounded.Person, contentDescription = null) },
+                                label = { Text("Perfil") },
+                                colors = navColors,
+                                modifier = Modifier.testTag("tab_profile")
+                            )
+                        }
+                        DeveloperFooter(
+                            lightOnDark = true,
+                            verticalPadding = 4.dp,
+                            modifier = Modifier
+                                .padding(bottom = 4.dp)
+                                .testTag("fixed_developer_footer")
                         )
                     }
-                    DeveloperFooter(
-                        verticalPadding = 4.dp,
-                        modifier = Modifier
-                            .padding(bottom = 4.dp)
-                            .testTag("fixed_developer_footer")
-                    )
                 }
             }
-        }
-    ) { innerPadding ->
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding),
-            contentAlignment = Alignment.TopCenter
-        ) {
+        ) { innerPadding ->
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding),
+                contentAlignment = Alignment.TopCenter
+            ) {
             when (selectedTab) {
                 0 -> CreditOverviewTab(
                     loans = loans,
@@ -299,44 +348,73 @@ fun BorrowerDashboardScreen(
             }
         }
     }
+    }
 
     // Contract viewer dialog
     contractLoan?.let { loan ->
+        val isPendingValidation = loan.status == LoanStatus.PENDING_DISBURSEMENT.name
+        val displayText = if (isPendingValidation) {
+            "CONTRATO PENDIENTE DE VALIDACIÓN Y APROBACIÓN\n" +
+                "N° de Referencia: ${loan.contractNumber}\n\n" +
+                "Tu solicitud está en espera de validación por el administrador. " +
+                "El contrato definitivo y las fechas de cobro aparecerán únicamente cuando tu crédito sea aprobado y desembolsado."
+        } else {
+            loan.contractText
+        }
         AlertDialog(
             onDismissRequest = { contractLoan = null },
             title = {
                 Text(
-                    text = "Contrato ${loan.contractNumber}",
+                    text = if (isPendingValidation) "Contrato pendiente" else "Contrato ${loan.contractNumber}",
                     style = MaterialTheme.typography.titleLarge
                 )
             },
             text = {
                 Column(
                     modifier = Modifier
-                        .height(360.dp)
-                        .verticalScroll(rememberScrollState())
+                        .height(340.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Text(
-                        text = loan.contractText,
+                        text = displayText,
                         style = MaterialTheme.typography.bodyMedium
                     )
+                    if (!isPendingValidation) {
+                        OutlinedButton(
+                            onClick = {
+                                pdfExportLoan = loan
+                                savePdfLauncher.launch("Contrato_${loan.contractNumber}.pdf")
+                            },
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("save_contract_pdf_button")
+                        ) {
+                            Icon(Icons.Rounded.Download, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Guardar PDF completo")
+                        }
+                    }
                 }
             },
             confirmButton = {
-                Button(
-                    onClick = {
-                        ContractPdfHelper.generatePdfAndOpenEmail(
-                            context = context,
-                            contractNumber = loan.contractNumber,
-                            borrowerEmail = loan.borrowerEmail,
-                            borrowerName = loan.borrowerName,
-                            contractText = loan.contractText
-                        )
+                if (!isPendingValidation) {
+                    Button(
+                        onClick = {
+                            ContractPdfHelper.generatePdfAndOpenEmail(
+                                context = context,
+                                contractNumber = loan.contractNumber,
+                                borrowerEmail = loan.borrowerEmail,
+                                borrowerName = loan.borrowerName,
+                                contractText = loan.contractText
+                            )
+                        }
+                    ) {
+                        Icon(Icons.Rounded.Email, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Enviar por correo")
                     }
-                ) {
-                    Icon(Icons.Rounded.Email, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("Enviar por correo")
                 }
             },
             dismissButton = {
@@ -473,6 +551,8 @@ private fun CreditOverviewTab(
     onRequestTab: () -> Unit,
     onDismissActionMessage: () -> Unit
 ) {
+    val hasCompletedLoans = remember(loans) { loans.any { it.status == LoanStatus.PAID.name } }
+
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
@@ -499,58 +579,147 @@ private fun CreditOverviewTab(
             }
         }
 
-        if (loans.size > 1) {
-            item {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    loans.forEach { loan ->
-                        FilterChip(
-                            selected = loan.id == activeLoan?.id,
-                            onClick = { onSelectLoan(loan.id) },
-                            label = {
-                                Text("${FormatUtils.formatBs(loan.principalBs)} (${loan.paidInstallments}/${loan.installmentCount})")
-                            }
-                        )
-                    }
-                }
-            }
-        }
-
         if (activeLoan == null) {
             item {
                 Card(
-                    shape = RoundedCornerShape(22.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                    shape = RoundedCornerShape(24.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color(0xFF1B345E)),
+                    border = BorderStroke(1.5.dp, ApexGoldBright.copy(alpha = 0.50f)),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
+                    modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(24.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
+                            .background(
+                                Brush.verticalGradient(
+                                    listOf(
+                                        Color(0xFF213F73),
+                                        Color(0xFF162B4F)
+                                    )
+                                )
+                            )
+                            .padding(20.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Icon(
-                            imageVector = Icons.Rounded.AccountBalanceWallet,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.secondary,
-                            modifier = Modifier.size(48.dp)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column {
+                                Text(
+                                    text = "SALDO PENDIENTE",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = ApexGoldBright
+                                )
+                                Text(
+                                    text = FormatUtils.formatBs(0.0),
+                                    style = MaterialTheme.typography.headlineLarge,
+                                    fontSize = 34.sp,
+                                    color = Color.White,
+                                    fontWeight = FontWeight.Black
+                                )
+                            }
+                            Surface(
+                                color = ApexGoldBright.copy(alpha = 0.18f),
+                                shape = RoundedCornerShape(50)
+                            ) {
+                                Text(
+                                    text = "Disponible",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = ApexGoldBright,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                )
+                            }
+                        }
+                        LinearProgressIndicator(
+                            progress = { 0f },
+                            color = ApexGoldBright,
+                            trackColor = Color.White.copy(alpha = 0.18f),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(8.dp)
+                                .clip(RoundedCornerShape(50))
                         )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = "Capital: ${FormatUtils.formatBs(0.0)}",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = Color(0xFFCBD5E1)
+                            )
+                            Text(
+                                text = "Cuotas: 0 de 0",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = Color(0xFFCBD5E1)
+                            )
+                        }
                         Text(
-                            text = "Aún no tienes créditos activos",
-                            style = MaterialTheme.typography.titleLarge
-                        )
-                        Text(
-                            text = "Solicita tu primer financiamiento en bolívares con cuotas claras y aprobación inmediata.",
+                            text = if (hasCompletedLoans) {
+                                "Sin fechas de pago activas. Tu crédito anterior fue saldado y tu panel se reinició a cero."
+                            } else {
+                                "Aún no tienes créditos activos. Solicita tu financiamiento en bolívares con cuotas claras."
+                            },
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = Color(0xFFCBD5E1)
                         )
-                        Button(onClick = onRequestTab, shape = RoundedCornerShape(14.dp)) {
-                            Text("Solicitar financiamiento")
+                        Button(
+                            onClick = onRequestTab,
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = ApexGoldBright,
+                                contentColor = ApexObsidian
+                            ),
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp)
+                                .testTag("request_another_loan_button")
+                        ) {
+                            Text(
+                                text = if (hasCompletedLoans) "Solicitar nuevo crédito" else "Solicitar financiamiento",
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                }
+            }
+            if (hasCompletedLoans) {
+                item {
+                    Card(
+                        shape = RoundedCornerShape(20.dp),
+                        colors = CardDefaults.cardColors(
+                            containerColor = ApexEmeraldContainer,
+                            contentColor = Color.Black
+                        ),
+                        border = BorderStroke(1.dp, ApexEmerald),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("loan_paid_next_eligible_card")
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = ApexEmerald)
+                                Text(
+                                    text = "¡Cumpliste todos tus pagos!",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color.Black
+                                )
+                            }
+                            Text(
+                                text = "Tu tabla y fechas de cobro se reiniciaron a ${FormatUtils.formatBs(0.0)}. Ya puedes optar por un nuevo financiamiento.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = Color.Black
+                            )
                         }
                     }
                 }
@@ -689,7 +858,9 @@ private fun PendingDisbursementCard(
     val freq = LoanFrequency.fromRaw(loan.frequency)
     Card(
         shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(containerColor = ApexObsidian),
+        colors = CardDefaults.cardColors(containerColor = Color(0xFF1B345E)),
+        border = BorderStroke(1.5.dp, ApexGoldBright.copy(alpha = 0.50f)),
+        elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
         modifier = Modifier
             .fillMaxWidth()
             .testTag("pending_disbursement_card")
@@ -697,6 +868,14 @@ private fun PendingDisbursementCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .background(
+                    Brush.verticalGradient(
+                        listOf(
+                            Color(0xFF213F73),
+                            Color(0xFF162B4F)
+                        )
+                    )
+                )
                 .padding(22.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -765,10 +944,12 @@ private fun PendingDisbursementCard(
                 }
             }
 
-            OutlinedButton(
+            Button(
                 onClick = onViewContract,
-                border = BorderStroke(1.dp, ApexGoldBright.copy(alpha = 0.6f)),
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = ApexGoldBright),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = ApexCrimson,
+                    contentColor = Color.White
+                ),
                 shape = RoundedCornerShape(14.dp),
                 modifier = Modifier
                     .fillMaxWidth()
@@ -777,7 +958,7 @@ private fun PendingDisbursementCard(
             ) {
                 Icon(Icons.Rounded.Description, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(modifier = Modifier.width(6.dp))
-                Text("Ver contrato digital")
+                Text("Ver contrato digital", fontWeight = FontWeight.Bold)
             }
         }
     }
@@ -822,7 +1003,7 @@ private fun CollapsibleScheduleSection(
                             style = MaterialTheme.typography.titleMedium
                         )
                         Text(
-                            text = "${otherInstallments.size} cuota(s) restante(s) en lista desplegable",
+                            text = "${otherInstallments.size} ${if (otherInstallments.size == 1) "cuota restante" else "cuotas restantes"} en lista desplegable",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -863,7 +1044,9 @@ private fun KreceHeroCreditCard(
 
     Card(
         shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(containerColor = ApexObsidian),
+        colors = CardDefaults.cardColors(containerColor = Color(0xFF1B345E)),
+        border = BorderStroke(1.5.dp, ApexGoldBright.copy(alpha = 0.52f)),
+        elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
         modifier = Modifier.fillMaxWidth()
     ) {
         Box(modifier = Modifier.fillMaxWidth()) {
@@ -871,7 +1054,7 @@ private fun KreceHeroCreditCard(
                 painter = painterResource(id = R.drawable.img_apex_card_bg),
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
-                alpha = 0.35f,
+                alpha = 0.24f,
                 modifier = Modifier.matchParentSize()
             )
             Column(
@@ -880,8 +1063,8 @@ private fun KreceHeroCreditCard(
                     .background(
                         Brush.verticalGradient(
                             listOf(
-                                ApexObsidian.copy(alpha = 0.45f),
-                                ApexObsidian.copy(alpha = 0.90f)
+                                Color(0xFF224278).copy(alpha = 0.84f),
+                                Color(0xFF172E56).copy(alpha = 0.94f)
                             )
                         )
                     )
@@ -902,8 +1085,9 @@ private fun KreceHeroCreditCard(
                         Text(
                             text = FormatUtils.formatBs(loan.remainingBalanceBs),
                             style = MaterialTheme.typography.headlineLarge,
+                            fontSize = 34.sp,
                             color = Color.White,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.Black
                         )
                     }
                     Surface(
@@ -998,8 +1182,8 @@ private fun KreceHeroCreditCard(
                         Button(
                             onClick = { onPayNext(nextInstallment) },
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = ApexGoldBright,
-                                contentColor = ApexObsidian
+                                containerColor = ApexEmerald,
+                                contentColor = Color.White
                             ),
                             shape = RoundedCornerShape(14.dp),
                             modifier = Modifier
@@ -1012,10 +1196,12 @@ private fun KreceHeroCreditCard(
                             Text("Pagar cuota", fontWeight = FontWeight.Bold)
                         }
                     }
-                    OutlinedButton(
+                    Button(
                         onClick = onViewContract,
-                        border = BorderStroke(1.dp, ApexGoldBright.copy(alpha = 0.6f)),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = ApexGoldBright),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = ApexCrimson,
+                            contentColor = Color.White
+                        ),
                         shape = RoundedCornerShape(14.dp),
                         modifier = Modifier
                             .height(48.dp)
@@ -1023,7 +1209,7 @@ private fun KreceHeroCreditCard(
                     ) {
                         Icon(Icons.Rounded.Description, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Contrato")
+                        Text("Contrato", fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -1102,13 +1288,17 @@ private fun InstallmentTimelineCard(
                     InstallmentStatus.PENDING, InstallmentStatus.OVERDUE -> {
                         Button(
                             onClick = onPayClick,
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = ApexEmerald,
+                                contentColor = Color.White
+                            ),
                             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                             shape = RoundedCornerShape(10.dp),
                             modifier = Modifier
                                 .height(36.dp)
                                 .testTag("pay_installment_${installment.installmentNumber}")
                         ) {
-                            Text("Subir capture", style = MaterialTheme.typography.labelMedium)
+                            Text("Subir capture", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
                         }
                     }
 
@@ -1576,15 +1766,24 @@ private fun ProfileTab(
                         ) {
                             Icon(Icons.Rounded.Description, contentDescription = null, tint = MaterialTheme.colorScheme.secondary)
                             Column {
+                                val isPending = loan.status == LoanStatus.PENDING_DISBURSEMENT.name
                                 Text(loan.contractNumber, style = MaterialTheme.typography.titleMedium)
                                 Text(
-                                    text = "${FormatUtils.formatBs(loan.principalBs)} • ${FormatUtils.formatDateShort(loan.startDateEpochMs)}",
+                                    text = if (isPending) {
+                                        "${FormatUtils.formatBs(loan.principalBs)} • Pendiente de aprobación"
+                                    } else {
+                                        "${FormatUtils.formatBs(loan.principalBs)} • ${FormatUtils.formatDateShort(loan.startDateEpochMs)}"
+                                    },
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
                         }
-                        Text("Ver PDF", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                        Text(
+                            text = if (loan.status == LoanStatus.PENDING_DISBURSEMENT.name) "En espera" else "Ver PDF",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.primary
+                        )
                     }
                 }
             }

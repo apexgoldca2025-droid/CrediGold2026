@@ -1,6 +1,9 @@
 package com.example.ui.admin
 
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -32,6 +35,7 @@ import androidx.compose.material.icons.rounded.AdminPanelSettings
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Description
+import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Email
 import androidx.compose.material.icons.rounded.HourglassTop
@@ -61,6 +65,7 @@ import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -89,6 +94,7 @@ import com.example.model.LendingConfig
 import com.example.model.Loan
 import com.example.model.LoanStatus
 import com.example.model.PaymentProof
+import com.example.ui.auth.ApexBlueBackground
 import com.example.ui.auth.DeveloperFooter
 import com.example.ui.auth.onGoogleSignInClicked
 import com.example.ui.theme.ApexAmber
@@ -97,6 +103,8 @@ import com.example.ui.theme.ApexCrimson
 import com.example.ui.theme.ApexCrimsonContainer
 import com.example.ui.theme.ApexEmerald
 import com.example.ui.theme.ApexEmeraldContainer
+import com.example.ui.theme.ApexGoldBright
+import com.example.ui.theme.ApexObsidian
 import com.example.util.ContractPdfHelper
 import com.example.util.FormatUtils
 import com.example.util.MediaUtils
@@ -144,110 +152,122 @@ fun AdminPanelScreen(
         selectedLoan?.let { sel -> loans.firstOrNull { it.id == sel.id } ?: sel }
     }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = {
-                    Column {
-                        Text(
-                            text = if (liveSelectedLoan != null) "Detalle de Préstamo" else "Panel Admin • ${config.companyName}",
-                            style = MaterialTheme.typography.titleLarge
-                        )
-                        Text(
-                            text = currentUserEmail,
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                },
-                navigationIcon = {
-                    IconButton(
-                        onClick = {
-                            if (liveSelectedLoan != null) {
-                                selectedLoan = null
-                                onSelectLoan(null)
-                            } else {
-                                onClose()
-                            }
+    ApexBlueBackground {
+        Scaffold(
+            containerColor = Color.Transparent,
+            topBar = {
+                TopAppBar(
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = ApexObsidian.copy(alpha = 0.85f),
+                        titleContentColor = Color.White,
+                        navigationIconContentColor = Color.White
+                    ),
+                    title = {
+                        Column {
+                            Text(
+                                text = if (liveSelectedLoan != null) "Detalle de Préstamo" else "Panel Admin • ${config.companyName}",
+                                style = MaterialTheme.typography.titleLarge,
+                                color = Color.White
+                            )
+                            Text(
+                                text = currentUserEmail,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = Color(0xFFCBD5E1)
+                            )
                         }
+                    },
+                    navigationIcon = {
+                        IconButton(
+                            onClick = {
+                                if (liveSelectedLoan != null) {
+                                    selectedLoan = null
+                                    onSelectLoan(null)
+                                } else {
+                                    onClose()
+                                }
+                            }
+                        ) {
+                            Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Volver")
+                        }
+                    }
+                )
+            },
+            bottomBar = {
+                Surface(
+                    color = ApexObsidian.copy(alpha = 0.92f),
+                    modifier = Modifier.navigationBarsPadding()
+                ) {
+                    DeveloperFooter(lightOnDark = true)
+                }
+            }
+        ) { innerPadding ->
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+            ) {
+                if (!actionMessage.isNullOrBlank()) {
+                    Surface(
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onDismissActionMessage() }
                     ) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Volver")
+                        Text(
+                            text = actionMessage,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.padding(12.dp)
+                        )
                     }
                 }
-            )
-        },
-        bottomBar = {
-            Surface(
-                tonalElevation = 2.dp,
-                modifier = Modifier.navigationBarsPadding()
-            ) {
-                DeveloperFooter()
-            }
-        }
-    ) { innerPadding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-        ) {
-            if (!actionMessage.isNullOrBlank()) {
-                Surface(
-                    color = MaterialTheme.colorScheme.primaryContainer,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { onDismissActionMessage() }
-                ) {
-                    Text(
-                        text = actionMessage,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                        style = MaterialTheme.typography.bodyMedium,
-                        modifier = Modifier.padding(12.dp)
-                    )
-                }
-            }
 
-            if (liveSelectedLoan != null) {
-                val borrower = borrowers.firstOrNull { it.userId == liveSelectedLoan.userId }
-                val loanPayments = payments.filter { it.loanId == liveSelectedLoan.id }
-                AdminLoanDetailView(
-                    loan = liveSelectedLoan,
-                    borrower = borrower,
-                    installments = selectedLoanInstallments,
-                    loanPayments = loanPayments,
-                    isSubmitting = isSubmitting,
-                    onToggleBorrowerStatus = onToggleBorrowerStatus,
-                    onUpdateLoanTerms = onUpdateLoanTerms,
-                    onSetInstallmentState = onSetInstallmentState,
-                    onInspectPayment = { selectedPaymentForImage = it },
-                    onRequestDisbursement = { disbursementTarget = it }
-                )
-            } else {
-                TabRow(selectedTabIndex = selectedTab) {
-                    Tab(
-                        selected = selectedTab == 0,
-                        onClick = { selectedTab = 0 },
-                        text = { Text("Resumen") },
-                        icon = { Icon(Icons.Rounded.TrendingUp, contentDescription = null, modifier = Modifier.size(18.dp)) }
+                if (liveSelectedLoan != null) {
+                    val borrower = borrowers.firstOrNull { it.userId == liveSelectedLoan.userId }
+                    val loanPayments = payments.filter { it.loanId == liveSelectedLoan.id }
+                    AdminLoanDetailView(
+                        loan = liveSelectedLoan,
+                        borrower = borrower,
+                        installments = selectedLoanInstallments,
+                        loanPayments = loanPayments,
+                        isSubmitting = isSubmitting,
+                        onToggleBorrowerStatus = onToggleBorrowerStatus,
+                        onUpdateLoanTerms = onUpdateLoanTerms,
+                        onSetInstallmentState = onSetInstallmentState,
+                        onInspectPayment = { selectedPaymentForImage = it },
+                        onRequestDisbursement = { disbursementTarget = it }
                     )
-                    Tab(
-                        selected = selectedTab == 1,
-                        onClick = { selectedTab = 1 },
-                        text = { Text("Clientes") },
-                        icon = { Icon(Icons.Rounded.People, contentDescription = null, modifier = Modifier.size(18.dp)) }
-                    )
-                    Tab(
-                        selected = selectedTab == 2,
-                        onClick = { selectedTab = 2 },
-                        text = { Text("Captures") },
-                        icon = { Icon(Icons.Rounded.ReceiptLong, contentDescription = null, modifier = Modifier.size(18.dp)) }
-                    )
-                    Tab(
-                        selected = selectedTab == 3,
-                        onClick = { selectedTab = 3 },
-                        text = { Text("Config") },
-                        icon = { Icon(Icons.Rounded.Settings, contentDescription = null, modifier = Modifier.size(18.dp)) }
-                    )
-                }
+                } else {
+                    TabRow(
+                        selectedTabIndex = selectedTab,
+                        containerColor = Color(0xFF0E1D38),
+                        contentColor = ApexGoldBright
+                    ) {
+                        Tab(
+                            selected = selectedTab == 0,
+                            onClick = { selectedTab = 0 },
+                            text = { Text("Resumen") },
+                            icon = { Icon(Icons.Rounded.TrendingUp, contentDescription = null, modifier = Modifier.size(18.dp)) }
+                        )
+                        Tab(
+                            selected = selectedTab == 1,
+                            onClick = { selectedTab = 1 },
+                            text = { Text("Clientes") },
+                            icon = { Icon(Icons.Rounded.People, contentDescription = null, modifier = Modifier.size(18.dp)) }
+                        )
+                        Tab(
+                            selected = selectedTab == 2,
+                            onClick = { selectedTab = 2 },
+                            text = { Text("Captures") },
+                            icon = { Icon(Icons.Rounded.ReceiptLong, contentDescription = null, modifier = Modifier.size(18.dp)) }
+                        )
+                        Tab(
+                            selected = selectedTab == 3,
+                            onClick = { selectedTab = 3 },
+                            text = { Text("Config") },
+                            icon = { Icon(Icons.Rounded.Settings, contentDescription = null, modifier = Modifier.size(18.dp)) }
+                        )
+                    }
 
                 when (selectedTab) {
                     0 -> AdminSummaryTab(
@@ -284,6 +304,7 @@ fun AdminPanelScreen(
                 }
             }
         }
+    }
     }
 
     selectedPaymentForImage?.let { payment ->
@@ -370,72 +391,81 @@ private fun AdminAccessGateScreen(
     val credentialManager = remember { CredentialManager.create(context) }
     var errorMsg by remember { mutableStateOf<String?>(null) }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("Candado de Administrador") },
-                navigationIcon = {
-                    IconButton(onClick = onClose) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Volver")
+    ApexBlueBackground {
+        Scaffold(
+            containerColor = Color.Transparent,
+            topBar = {
+                TopAppBar(
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = ApexObsidian.copy(alpha = 0.85f),
+                        titleContentColor = Color.White,
+                        navigationIconContentColor = Color.White
+                    ),
+                    title = { Text("Candado de Administrador", color = Color.White) },
+                    navigationIcon = {
+                        IconButton(onClick = onClose) {
+                            Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Volver")
+                        }
                     }
+                )
+            }
+        ) { innerPadding ->
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+                    .padding(24.dp),
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.AdminPanelSettings,
+                    contentDescription = null,
+                    tint = ApexGoldBright,
+                    modifier = Modifier.size(64.dp)
+                )
+                Spacer(modifier = Modifier.height(16.dp))
+                Text(
+                    text = "Acceso exclusivo del propietario",
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = Color.White,
+                    textAlign = TextAlign.Center
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = "La sesión actual ($currentUserEmail) no tiene permisos de administrador. Inicia sesión con la cuenta Google autorizada del propietario para entrar al panel.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Color(0xFFCBD5E1),
+                    textAlign = TextAlign.Center
+                )
+                if (errorMsg != null) {
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Text(errorMsg.orEmpty(), color = MaterialTheme.colorScheme.error)
                 }
-            )
-        }
-    ) { innerPadding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-                .padding(24.dp),
-            verticalArrangement = Arrangement.Center,
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Icon(
-                imageVector = Icons.Rounded.AdminPanelSettings,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.secondary,
-                modifier = Modifier.size(64.dp)
-            )
-            Spacer(modifier = Modifier.height(16.dp))
-            Text(
-                text = "Acceso exclusivo del propietario",
-                style = MaterialTheme.typography.headlineMedium,
-                textAlign = TextAlign.Center
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(
-                text = "La sesión actual ($currentUserEmail) no tiene permisos de administrador. Inicia sesión con la cuenta Google autorizada del propietario para entrar al panel.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center
-            )
-            if (errorMsg != null) {
+                Spacer(modifier = Modifier.height(20.dp))
+                Button(
+                    onClick = {
+                        onGoogleSignInClicked(
+                            context = context,
+                            credentialManager = credentialManager,
+                            onAuthSuccess = { errorMsg = null },
+                            onAuthError = { errorMsg = it },
+                            scope = scope
+                        )
+                    },
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth().height(52.dp)
+                ) {
+                    Text("Verificar cuenta Google de Administrador")
+                }
                 Spacer(modifier = Modifier.height(10.dp))
-                Text(errorMsg.orEmpty(), color = MaterialTheme.colorScheme.error)
-            }
-            Spacer(modifier = Modifier.height(20.dp))
-            Button(
-                onClick = {
-                    onGoogleSignInClicked(
-                        context = context,
-                        credentialManager = credentialManager,
-                        onAuthSuccess = { errorMsg = null },
-                        onAuthError = { errorMsg = it },
-                        scope = scope
-                    )
-                },
-                shape = RoundedCornerShape(14.dp),
-                modifier = Modifier.fillMaxWidth().height(52.dp)
-            ) {
-                Text("Verificar cuenta Google de Administrador")
-            }
-            Spacer(modifier = Modifier.height(10.dp))
-            OutlinedButton(
-                onClick = onClose,
-                shape = RoundedCornerShape(14.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text("Volver")
+                OutlinedButton(
+                    onClick = onClose,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Volver")
+                }
             }
         }
     }
@@ -511,7 +541,7 @@ private fun AdminSummaryTab(
                             )
                         }
                         Text(
-                            text = "${loan.installmentCount} cuota(s) • Total a cobrar: ${FormatUtils.formatBs(loan.totalPayableBs)}",
+                            text = "${loan.installmentCount} ${if (loan.installmentCount == 1L) "cuota" else "cuotas"} • Total a cobrar: ${FormatUtils.formatBs(loan.totalPayableBs)}",
                             style = MaterialTheme.typography.labelLarge,
                             color = Color.Black
                         )
@@ -813,6 +843,23 @@ private fun AdminLoanDetailView(
     var showEditTermsDialog by remember { mutableStateOf(false) }
     var showContractDialog by remember { mutableStateOf(false) }
     var editingInstallment by remember { mutableStateOf<Installment?>(null) }
+    val saveAdminPdfLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/pdf")
+    ) { uri ->
+        if (uri != null) {
+            val ok = ContractPdfHelper.writeContractPdfToUri(
+                context = context,
+                uri = uri,
+                contractNumber = loan.contractNumber,
+                contractText = loan.contractText
+            )
+            Toast.makeText(
+                context,
+                if (ok) "Contrato PDF completo guardado." else "No se pudo guardar el PDF.",
+                Toast.LENGTH_SHORT
+            ).show()
+        }
+    }
 
     LazyColumn(
         modifier = Modifier
@@ -1009,27 +1056,44 @@ private fun AdminLoanDetailView(
     }
 
     if (showContractDialog) {
+        val isPendingValidation = loan.status == LoanStatus.PENDING_DISBURSEMENT.name
         AlertDialog(
             onDismissRequest = { showContractDialog = false },
-            title = { Text("Contrato ${loan.contractNumber}") },
+            title = { Text(if (isPendingValidation) "Contrato pendiente" else "Contrato ${loan.contractNumber}") },
             text = {
-                Column(modifier = Modifier.height(340.dp).verticalScroll(rememberScrollState())) {
+                Column(
+                    modifier = Modifier.height(340.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
                     Text(loan.contractText, style = MaterialTheme.typography.bodyMedium)
+                    if (!isPendingValidation) {
+                        OutlinedButton(
+                            onClick = { saveAdminPdfLauncher.launch("Contrato_${loan.contractNumber}.pdf") },
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Icon(Icons.Rounded.Download, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Guardar PDF completo")
+                        }
+                    }
                 }
             },
             confirmButton = {
-                Button(onClick = {
-                    ContractPdfHelper.generatePdfAndOpenEmail(
-                        context = context,
-                        contractNumber = loan.contractNumber,
-                        borrowerEmail = loan.borrowerEmail,
-                        borrowerName = loan.borrowerName,
-                        contractText = loan.contractText
-                    )
-                }) {
-                    Icon(Icons.Rounded.Email, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("Enviar PDF")
+                if (!isPendingValidation) {
+                    Button(onClick = {
+                        ContractPdfHelper.generatePdfAndOpenEmail(
+                            context = context,
+                            contractNumber = loan.contractNumber,
+                            borrowerEmail = loan.borrowerEmail,
+                            borrowerName = loan.borrowerName,
+                            contractText = loan.contractText
+                        )
+                    }) {
+                        Icon(Icons.Rounded.Email, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Enviar PDF")
+                    }
                 }
             },
             dismissButton = {
@@ -1039,12 +1103,12 @@ private fun AdminLoanDetailView(
     }
 
     if (showEditTermsDialog) {
-        var principalStr by remember { mutableStateOf(loan.principalBs.toString()) }
-        var chargeStr by remember { mutableStateOf(loan.chargePercent.toString()) }
-        var weeklyStr by remember { mutableStateOf(loan.weeklyCommissionPercent.toString()) }
-        var moraStr by remember { mutableStateOf(loan.moraDailyPercent.toString()) }
-        var lateStr by remember { mutableStateOf(loan.lateFeePercent.toString()) }
-        var status by remember { mutableStateOf(LoanStatus.fromRaw(loan.status)) }
+        var principalStr by remember(loan.id) { mutableStateOf(loan.principalBs.toString()) }
+        var chargeStr by remember(loan.id) { mutableStateOf(loan.chargePercent.toString()) }
+        var weeklyStr by remember(loan.id) { mutableStateOf(loan.weeklyCommissionPercent.toString()) }
+        var moraStr by remember(loan.id) { mutableStateOf(loan.moraDailyPercent.toString()) }
+        var lateStr by remember(loan.id) { mutableStateOf(loan.lateFeePercent.toString()) }
+        var status by remember(loan.id) { mutableStateOf(LoanStatus.fromRaw(loan.status)) }
 
         AlertDialog(
             onDismissRequest = { showEditTermsDialog = false },
@@ -1098,11 +1162,11 @@ private fun AdminLoanDetailView(
             },
             confirmButton = {
                 Button(onClick = {
-                    val p = principalStr.toDoubleOrNull() ?: loan.principalBs
-                    val c = chargeStr.toDoubleOrNull() ?: loan.chargePercent
-                    val w = weeklyStr.toDoubleOrNull() ?: loan.weeklyCommissionPercent
-                    val m = moraStr.toDoubleOrNull() ?: loan.moraDailyPercent
-                    val l = lateStr.toDoubleOrNull() ?: loan.lateFeePercent
+                    val p = principalStr.trim().replace(',', '.').toDoubleOrNull() ?: loan.principalBs
+                    val c = chargeStr.trim().replace(',', '.').toDoubleOrNull() ?: loan.chargePercent
+                    val w = weeklyStr.trim().replace(',', '.').toDoubleOrNull() ?: loan.weeklyCommissionPercent
+                    val m = moraStr.trim().replace(',', '.').toDoubleOrNull() ?: loan.moraDailyPercent
+                    val l = lateStr.trim().replace(',', '.').toDoubleOrNull() ?: loan.lateFeePercent
                     onUpdateLoanTerms(loan, p, c, w, m, l, loan.startDateEpochMs, status)
                     showEditTermsDialog = false
                 }) {
@@ -1116,9 +1180,9 @@ private fun AdminLoanDetailView(
     }
 
     editingInstallment?.let { inst ->
-        var lateFeeStr by remember { mutableStateOf(inst.lateFeeBs.toString()) }
-        var daysShiftStr by remember { mutableStateOf("0") }
-        var status by remember { mutableStateOf(InstallmentStatus.fromRaw(inst.status)) }
+        var lateFeeStr by remember(inst.id) { mutableStateOf(inst.lateFeeBs.toString()) }
+        var daysShiftStr by remember(inst.id) { mutableStateOf("0") }
+        var status by remember(inst.id) { mutableStateOf(InstallmentStatus.fromRaw(inst.status)) }
 
         AlertDialog(
             onDismissRequest = { editingInstallment = null },
@@ -1151,8 +1215,8 @@ private fun AdminLoanDetailView(
             },
             confirmButton = {
                 Button(onClick = {
-                    val fee = lateFeeStr.toDoubleOrNull() ?: inst.lateFeeBs
-                    val shift = daysShiftStr.toLongOrNull() ?: 0L
+                    val fee = lateFeeStr.trim().replace(',', '.').toDoubleOrNull() ?: inst.lateFeeBs
+                    val shift = daysShiftStr.trim().toLongOrNull() ?: 0L
                     val newDue = inst.dueDateEpochMs + shift * 86_400_000L
                     onSetInstallmentState(loan, inst, installments, status, newDue, fee)
                     editingInstallment = null
@@ -1175,10 +1239,10 @@ private fun AdminPaymentInspectDialog(
     onReject: (String) -> Unit,
     onDismiss: () -> Unit
 ) {
-    val bitmap = remember(payment.receiptImageBase64) {
+    val bitmap = remember(payment.id, payment.receiptImageBase64) {
         MediaUtils.decodeBase64Bitmap(payment.receiptImageBase64)
     }
-    var notes by remember { mutableStateOf(payment.adminNotes) }
+    var notes by remember(payment.id) { mutableStateOf(payment.adminNotes) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -1363,15 +1427,15 @@ private fun AdminConfigTab(
             onClick = {
                 onSaveConfig(
                     config.copy(
-                        minAmountBs = minBs.toDoubleOrNull() ?: config.minAmountBs,
-                        maxAmountBs = maxBs.toDoubleOrNull() ?: config.maxAmountBs,
-                        weeklyCommissionPercent = weeklyPct.toDoubleOrNull() ?: config.weeklyCommissionPercent,
-                        moraDailyPercent = moraPct.toDoubleOrNull() ?: config.moraDailyPercent,
-                        lateFeePercent = latePct.toDoubleOrNull() ?: config.lateFeePercent,
-                        graceDays = graceDays.toLongOrNull() ?: config.graceDays,
-                        tier1Percent = t1.toDoubleOrNull() ?: config.tier1Percent,
-                        tier2Percent = t2.toDoubleOrNull() ?: config.tier2Percent,
-                        tier3Percent = t3.toDoubleOrNull() ?: config.tier3Percent,
+                        minAmountBs = minBs.trim().replace(',', '.').toDoubleOrNull() ?: config.minAmountBs,
+                        maxAmountBs = maxBs.trim().replace(',', '.').toDoubleOrNull() ?: config.maxAmountBs,
+                        weeklyCommissionPercent = weeklyPct.trim().replace(',', '.').toDoubleOrNull() ?: config.weeklyCommissionPercent,
+                        moraDailyPercent = moraPct.trim().replace(',', '.').toDoubleOrNull() ?: config.moraDailyPercent,
+                        lateFeePercent = latePct.trim().replace(',', '.').toDoubleOrNull() ?: config.lateFeePercent,
+                        graceDays = graceDays.trim().toLongOrNull() ?: config.graceDays,
+                        tier1Percent = t1.trim().replace(',', '.').toDoubleOrNull() ?: config.tier1Percent,
+                        tier2Percent = t2.trim().replace(',', '.').toDoubleOrNull() ?: config.tier2Percent,
+                        tier3Percent = t3.trim().replace(',', '.').toDoubleOrNull() ?: config.tier3Percent,
                         pagoMovilBank = bank,
                         pagoMovilPhone = phone,
                         pagoMovilId = rif,
